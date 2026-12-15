@@ -12,6 +12,7 @@ const ROUTES = [
   ['PATCH', /^\/incidents\/[^/]+$/, 'investigations'],
   ['*', /^\/assignments(\/|$)/, 'investigations'],
   ['*', /^\/rangers$/, 'investigations'],
+  ['*', /^\/me\/assignments$/, 'investigations'],
   // Incidents: reports, case detail, duplicates, photos
   ['*', /^\/incidents(\/|$)/, 'incidents'],
   ['*', /^\/me\/reports$/, 'incidents'],

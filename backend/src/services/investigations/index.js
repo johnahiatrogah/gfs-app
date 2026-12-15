@@ -28,6 +28,7 @@ module.exports = {
       incidentsApi: {
         record: (id) => orNull(clients.incidents.get(`/internal/incidents/${enc(id)}`)),
         transition: (id, change) => clients.incidents.post(`/internal/incidents/${enc(id)}/transitions`, change),
+        lookup: async (ids, viewer) => (await clients.incidents.post('/internal/incidents/lookup', { ids, viewer })).items,
       },
       identity: {
         user: (id) => orNull(clients.identity.get(`/internal/users/${enc(id)}`)),

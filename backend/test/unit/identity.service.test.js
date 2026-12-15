@@ -72,3 +72,10 @@ test('only pending requests can be rejected', () => {
   s.rejectRequest(req.id);
   assert.equal(users.findById(req.id), undefined);
 });
+
+test('login with a role: the right role passes, another role is refused after the password check', () => {
+  const s = make();
+  assert.equal(s.login('kofi@gfs.test', 'Passw0rd!', 'RANGER').role, 'RANGER');
+  assert.throws(() => s.login('kofi@gfs.test', 'Passw0rd!', 'ADMIN'), { status: 403, code: 'ROLE_MISMATCH' });
+  assert.throws(() => s.login('kofi@gfs.test', 'wrong', 'ADMIN'), { status: 401 });
+});

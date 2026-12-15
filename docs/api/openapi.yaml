@@ -68,12 +68,13 @@ components:
 paths:
   /auth/login:
     # 403 ACCOUNT_PENDING when the password is right but an admin has not approved the account yet
+    # 403 ROLE_MISMATCH when `role` is sent and is not the account's role (checked after the password)
     post:
       security: []
-      summary: Sign in (ranger, supervisor or admin)
+      summary: Sign in (supervisor, ranger, local user or admin)
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } } } }
+        content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string }, role: { type: string, enum: [SUPERVISOR, RANGER, PUBLIC, ADMIN], description: 'Optional. The role picked on the sign-in page; must match the account.' } } } } }
       responses:
         '200':
           description: Signed in
@@ -102,6 +103,10 @@ paths:
     get:
       summary: The caller's own reports. Public reporters see progress only (RECEIVED, UNDER_INVESTIGATION, CLOSED).
       responses: { '200': { description: Own reports with nextCursor } }
+  /me/assignments:
+    get:
+      summary: Ranger only. My current assignments, newest first, each with a short summary of its case (for the ranger web page).
+      responses: { '200': { description: 'items: [{ id, status, findings, assignedAt, incident: { id, threatType, status, version, summary, observedAt, latitude, longitude, locationFlag, landmark } }]' }, '403': { $ref: '#/components/responses/Error403' } }
   /incidents/{id}/possible-duplicates:
     get:
       summary: Supervisor sees open reports of the same threat within 1 km (or the same sector) and 7 days

@@ -13,7 +13,7 @@ const ACTION_FOR_STATUS = { IN_PROGRESS: 'START', FINDINGS_SUBMITTED: 'SUBMIT_FI
  *
  * Dependencies (injected by index.js):
  *   assignments:  assignment repository (this service's own database)
- *   incidentsApi: client for the incidents service { record(id), transition(id, change) }
+ *   incidentsApi: client for the incidents service { record(id), transition(id, change), lookup(ids, viewer) }
  *   identity:     client for the identity service { user(id), rangersAtPost(postId) }
  *   feed:         outbox { record, flush } (tells rangers' phones what changed, through the sync service)
  *   transactions: { inTransaction(fn) }
@@ -164,6 +164,27 @@ function investigationService({ assignments, incidentsApi, identity, feed, trans
     },
 
     rangersForPost: (postId) => identity.rangersAtPost(postId),
+
+    /**
+     * The ranger's current assignments, newest first, each with a short summary of its case, for the
+     * ranger's web page. One batch call to the incidents service, which also re-checks access (Q5).
+     */
+    async mine(ranger) {
+      const own = assignments.activeForRanger(ranger.id);
+      const cases = new Map((own.length ? await incidentsApi.lookup(own.map((a) => a.incident_id), ranger) : [])
+        .filter((i) => i.visible).map((i) => [i.id, i]));
+      return {
+        items: own.filter((a) => cases.has(a.incident_id)).map((a) => {
+          const i = cases.get(a.incident_id);
+          return {
+            id: a.id, status: a.status, findings: a.findings, assignedAt: a.created_at,
+            incident: { id: i.id, threatType: i.threat_type, status: i.status, version: i.version,
+              summary: i.description.slice(0, 120), observedAt: i.observed_at, latitude: i.latitude,
+              longitude: i.longitude, locationFlag: i.location_flag, landmark: i.landmark },
+          };
+        }),
+      };
+    },
 
     // ---- Internal API, for the sync service ----
     lookup: (ids) => ids.map((id) => assignments.findById(id)).filter(Boolean),

@@ -4,7 +4,7 @@ const { authenticate, requireRole } = require('../../lib/userContext');
 // HTTP adapter for the identity module: translate requests into service calls, nothing more.
 function identityRoutes({ identity }) {
   const r = express.Router();
-  r.post('/auth/login', (req, res) => res.json(identity.login(req.body.email, req.body.password)));
+  r.post('/auth/login', (req, res) => res.json(identity.login(req.body.email, req.body.password, req.body.role)));
   r.post('/auth/register', (req, res) => {
     const user = identity.register(req.body);
     res.status(201).json({ ...user, ...identity.login(req.body.email, req.body.password) });

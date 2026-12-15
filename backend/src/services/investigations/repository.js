@@ -3,6 +3,7 @@ function assignmentRepository(db) {
   const q = {
     findById: db.prepare('SELECT * FROM assignments WHERE id = ?'),
     activeForIncident: db.prepare('SELECT * FROM assignments WHERE incident_id = ? AND revoked = 0'),
+    activeForRanger: db.prepare('SELECT * FROM assignments WHERE ranger_id = ? AND revoked = 0 ORDER BY created_at DESC LIMIT 100'),
     // OR IGNORE: a retried assignment (same id, see service.js) is stored once.
     insert: db.prepare(`INSERT OR IGNORE INTO assignments (id, incident_id, ranger_id, assigned_by, status, created_at, updated_at)
       VALUES (@id, @incident_id, @ranger_id, @assigned_by, @status, @created_at, @updated_at)`),
@@ -12,6 +13,7 @@ function assignmentRepository(db) {
   return {
     findById: (id) => q.findById.get(id),
     activeForIncident: (incidentId) => q.activeForIncident.get(incidentId),
+    activeForRanger: (rangerId) => q.activeForRanger.all(rangerId),
     insert: (assignment) => q.insert.run(assignment),
     revoke: (id, at) => q.revoke.run(at, id),
     updateProgress: (id, status, findings, at) => q.updateProgress.run(status, findings, at, id),

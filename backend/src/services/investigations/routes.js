@@ -11,6 +11,8 @@ function investigationRoutes({ investigations, idempotent }) {
     res.status(201).json(await investigations.assign(req.user, req.params.id, req.body, req.idempotencyKey)));
   r.patch('/incidents/:id', ...supervisor, idempotent('REVIEW'), async (req, res) =>
     res.json(await investigations.review(req.user, req.params.id, req.body, req.idempotencyKey)));
+  // The ranger's web page: what am I assigned to?
+  r.get('/me/assignments', authenticate, requireRole('RANGER'), async (req, res) => res.json(await investigations.mine(req.user)));
   r.patch('/assignments/:id', authenticate, requireRole('RANGER'), idempotent('UPDATE_ASSIGNMENT'), async (req, res) =>
     res.json(await investigations.update(req.user, req.params.id, req.body, req.idempotencyKey)));
   // Helper for the dashboard's assign control.
