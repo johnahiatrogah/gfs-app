@@ -4,13 +4,16 @@
  * tell the difference (Liskov Substitution). Tests run in milliseconds with no database.
  */
 function inMemoryUsers(seedUsers = [], posts = ['post_atewa']) {
-  const rows = new Map(seedUsers.map((u) => [u.id, { active: 1, contact: null, ...u }]));
+  const rows = new Map(seedUsers.map((u) => [u.id, { active: 1, pending: 0, contact: null, ...u }]));
   return {
     findById: (id) => rows.get(id),
     findByEmail: (email) => [...rows.values()].find((u) => u.email === email.toLowerCase()),
-    insert: (u) => rows.set(u.id, { contact: null, active: 1, ...u }),
-    list: () => [...rows.values()].map(({ id, email, name, role, post_id: postId, active }) => ({ id, email, name, role, postId, active })),
-    setActive: (id, active) => { rows.get(id).active = active ? 1 : 0; },
+    insert: (u) => rows.set(u.id, { contact: null, active: 1, pending: 0, ...u }),
+    list: () => [...rows.values()].map(({ id, email, name, role, post_id: postId, active, pending }) => (
+      { id, email, name, role, postId, active: !!active, pending: !!pending })),
+    setActive: (id, active) => Object.assign(rows.get(id), { active: active ? 1 : 0, pending: 0 }),
+    removePending: (id) => (rows.get(id)?.pending ? rows.delete(id) : false),
+    posts: () => posts.map((id) => ({ id, name: id })),
     postExists: (id) => posts.includes(id),
     sectors: () => [],
     activeRangersAtPost: (postId) => [...rows.values()]

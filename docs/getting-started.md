@@ -66,6 +66,10 @@ Open <http://localhost:3000/> and sign in as a supervisor:
 | Supervisor | `supervisor.bia@gfs.test` | `Passw0rd!` | Bia |
 | Ranger | `kofi@gfs.test`, `ama@gfs.test` | `Passw0rd!` | Atewa |
 | Public | `yaa@gfs.test` | `Passw0rd!` | none |
+| Admin | `admin@gfs.test` | `Passw0rd!` | none (approves account requests) |
+
+To register a new supervisor or ranger, click **Request an account** on the sign-in page. The account
+stays locked until you sign in as the admin and click **Approve** (ADR-0005).
 
 The list is empty at first. To fill it with synthetic reports, leave the server running and in a second
 terminal run:

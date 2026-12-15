@@ -8,7 +8,9 @@ Plain HTML, CSS and JavaScript modules, no framework and no build step
 
 | Feature | Screen | API |
 |---|---|---|
-| Sign in (supervisors only) | `#/login` | `POST /auth/login` |
+| Sign in (supervisors and admins) | `#/login` | `POST /auth/login` |
+| Request an account (supervisor or ranger), locked until approved | `#/register` | `GET /posts`, `POST /auth/account-requests` |
+| Admin: approve or reject requests, deactivate accounts | `#/admin/users` | `GET/PATCH/DELETE /admin/users` |
 | Report list for your post, filter by status, threat and position quality, load more | `#/incidents` | `GET /incidents` |
 | Case details, map link, reporter (public tips), history | `#/incidents/{id}` | `GET /incidents/{id}` |
 | Photos, loaded only when asked (saves data) | case page | `GET /incidents/{id}/photos/{photoId}` |
@@ -32,3 +34,5 @@ How the code is organised and why: [docs/design-principles.md](../docs/design-pr
 
 ![Report list](../docs/images/dashboard-list.png)
 ![Case page](../docs/images/dashboard-case.png)
+![Request an account](../docs/images/register.png)
+![Admin accounts screen](../docs/images/admin-accounts.png)

@@ -15,6 +15,15 @@ export function createGfsApi(http) {
 
     sectors: () => http.request('/sectors'),
 
+    // Staff sign-up (ADR-0005). No token needed.
+    posts: () => http.request('/posts'),
+    requestAccount: (form) => http.request('/auth/account-requests', { method: 'POST', body: form }),
+
+    // Admin: account requests and accounts.
+    users: () => http.request('/admin/users'),
+    setUserActive: (userId, active) => http.request(`/admin/users/${id(userId)}`, { method: 'PATCH', body: { active } }),
+    rejectRequest: (userId) => http.request(`/admin/users/${id(userId)}`, { method: 'DELETE' }),
+
     listIncidents({ status, threatType, locationFlag, cursor, limit = 20 } = {}) {
       const q = new URLSearchParams({ limit: String(limit) });
       if (status) q.set('status', status);

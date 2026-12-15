@@ -41,3 +41,34 @@ test('rangers and supervisors need a known post', () => {
 test('duplicate email is a 409 EMAIL_TAKEN', () => {
   assert.throws(() => make().register({ email: 'kofi@gfs.test', password: 'longenough', name: 'K' }), { code: 'EMAIL_TAKEN' });
 });
+
+test('an account request is locked until an admin approves it', () => {
+  const users = inMemoryUsers();
+  const s = identityService({ users, hasher: fakeHasher, tokens: fakeTokens });
+  const req = s.requestAccount({ email: 'new@gfs.test', password: 'longenough', name: 'New', role: 'SUPERVISOR', postId: 'post_atewa' });
+  assert.equal(req.pending, true);
+  assert.throws(() => s.login('new@gfs.test', 'longenough'), { code: 'ACCOUNT_PENDING', status: 403 });
+  s.setActive(req.id, true);
+  assert.equal(s.login('new@gfs.test', 'longenough').role, 'SUPERVISOR');
+});
+
+test('a pending account with the wrong password still gets the generic error', () => {
+  const s = make([{ ...kofi, active: 0, pending: 1 }]);
+  assert.throws(() => s.login('kofi@gfs.test', 'wrong'), { code: 'UNAUTHENTICATED' });
+});
+
+test('nobody can request an admin or public account through the staff sign-up', () => {
+  for (const role of ['ADMIN', 'PUBLIC']) {
+    assert.throws(() => make().requestAccount({ email: `${role}@gfs.test`, password: 'longenough', name: 'X', role, postId: 'post_atewa' }),
+      { status: 400 });
+  }
+});
+
+test('only pending requests can be rejected', () => {
+  const users = inMemoryUsers([kofi]);
+  const s = identityService({ users, hasher: fakeHasher, tokens: fakeTokens });
+  assert.throws(() => s.rejectRequest('usr_kofi'), { code: 'NOT_PENDING' });
+  const req = s.requestAccount({ email: 'r@gfs.test', password: 'longenough', name: 'R', role: 'RANGER', postId: 'post_atewa' });
+  s.rejectRequest(req.id);
+  assert.equal(users.findById(req.id), undefined);
+});

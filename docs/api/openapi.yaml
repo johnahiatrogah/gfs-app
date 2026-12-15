@@ -54,6 +54,7 @@ components:
     Error409: { description: Version conflict, invalid transition or reused idempotency key }
 paths:
   /auth/login:
+    # 403 ACCOUNT_PENDING when the password is right but an admin has not approved the account yet
     post:
       security: []
       summary: Sign in (ranger, supervisor or admin)
@@ -157,6 +158,20 @@ paths:
       summary: Member of the public creates an account (contact is optional)
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, password, name], properties: { email: { type: string }, password: { type: string, minLength: 8 }, name: { type: string }, contact: { type: string, maxLength: 100 } } } } } }
       responses: { '201': { description: Registered and signed in } }
+  /posts:
+    get:
+      security: []
+      summary: Ranger posts, for the staff sign-up form (ADR-0005)
+      responses: { '200': { description: Posts } }
+  /auth/account-requests:
+    post:
+      security: []
+      summary: Request a supervisor or ranger account. It stays locked until an admin approves it (ADR-0005)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, password, name, role, postId], properties: { email: { type: string }, password: { type: string, minLength: 8 }, name: { type: string, maxLength: 100 }, role: { type: string, enum: [SUPERVISOR, RANGER] }, postId: { type: string } } } } } }
+      responses:
+        '201': { description: Request stored (pending true, no token) }
+        '400': { description: Validation failed, or role not allowed }
+        '409': { description: EMAIL_TAKEN }
   /sectors:
     get: { summary: Fictional forest sectors and the post each belongs to, responses: { '200': { description: Sectors } } }
   /rangers:
@@ -166,6 +181,11 @@ paths:
     post: { summary: Admin creates an account, responses: { '201': { description: Created } } }
   /admin/users/{id}:
     patch:
-      summary: Admin activates or deactivates an account
+      summary: Admin approves a request, or activates or deactivates an account
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [active], properties: { active: { type: boolean } } } } } }
       responses: { '200': { description: Updated } }
+    delete:
+      summary: Admin rejects a pending account request (deletes it)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Rejected }, '409': { description: NOT_PENDING (deactivate real accounts instead) } }

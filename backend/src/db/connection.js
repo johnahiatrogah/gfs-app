@@ -17,7 +17,18 @@ function openDatabase(file = ':memory:') {
   raw.exec('PRAGMA foreign_keys = ON');
   raw.exec('PRAGMA busy_timeout = 5000');
   raw.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
+  migrate(raw);
   return sqliteAdapter(raw);
+}
+
+/**
+ * Small, ordered upgrades for databases created by an older version of schema.sql
+ * (CREATE TABLE IF NOT EXISTS does not add new columns to an existing table).
+ */
+function migrate(raw) {
+  const hasColumn = (table, column) => raw.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+  // 2026-12-15: account requests (ADR-0005)
+  if (!hasColumn('users', 'pending')) raw.exec('ALTER TABLE users ADD COLUMN pending INTEGER NOT NULL DEFAULT 0');
 }
 
 // Rows come back as plain objects, like any other JavaScript object.
