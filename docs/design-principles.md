@@ -1,0 +1,108 @@
+# Design principles in this codebase
+
+This page shows **where** each principle from the course is applied, with links to the code, so you can
+point at real examples in the defence and follow the same patterns when adding features.
+
+## The short version
+
+| Principle | One-line meaning | Best example here |
+|---|---|---|
+| **S**ingle Responsibility | A module has one reason to change | Each backend module splits into `routes.js` / `service.js` / `repository.js` |
+| **O**pen/Closed | Add behaviour by adding code, not editing working code | The workflow table and the review-action map |
+| **L**iskov Substitution | Any implementation of an interface can stand in for another | In-memory fakes replace SQLite, bcrypt and JWT in unit tests |
+| **I**nterface Segregation | Depend only on the methods you use | Each route file gets only its own service |
+| **D**ependency Inversion | Business rules depend on abstractions; details are injected | `backend/src/app.js` composition root |
+
+## Backend
+
+### S: Single Responsibility
+
+Each module has three layers, and each layer has one job (see [architecture §5](architecture.md#5-layers-inside-each-module)):
+
+| File | Its one job | It must not |
+|---|---|---|
+| [`incidents/routes.js`](../backend/src/modules/incidents/routes.js) | Turn HTTP requests into service calls | contain rules or SQL |
+| [`incidents/service.js`](../backend/src/modules/incidents/service.js) | Apply the business rules | know about Express or SQL |
+| [`incidents/repository.js`](../backend/src/modules/incidents/repository.js) | Read and write the incident tables | make decisions |
+
+Inside the incidents module, the rules are split further so each piece can change on its own:
+
+- [`validation.js`](../backend/src/modules/incidents/validation.js): what a valid report is, and the location flag (OK / WEAK / MISSING).
+- [`duplicates.js`](../backend/src/modules/incidents/duplicates.js): what counts as a possible duplicate (1 km, 7 days).
+- [`access.js`](../backend/src/modules/incidents/access.js): who may see a case (Q5).
+- [`views.js`](../backend/src/modules/incidents/views.js): the JSON shape clients receive.
+- [`photoStore.js`](../backend/src/modules/incidents/photoStore.js): where photo bytes are kept.
+
+If the lecturer asks "what changes if the duplicate radius becomes 500 m?", the answer is one constant in
+one file.
+
+### O: Open/Closed
+
+- **Workflow as data.** [`investigations/workflow.js`](../backend/src/modules/investigations/workflow.js)
+  is a table of allowed status moves. `advanceCase()` in the service reads the table and never
+  mentions a specific status. A new step (for example `ESCALATE`) is a new row, not a new `if`.
+- **Review actions as a map (Strategy pattern).** `REVIEW_ACTIONS` in
+  [`investigations/service.js`](../backend/src/modules/investigations/service.js) has one function per
+  supervisor decision (`DUPLICATE`, `CLOSED`). `review()` looks the action up and runs it; adding one
+  does not change `review()`.
+- **Sync record types.** `STATE_OF` in [`sync/service.js`](../backend/src/modules/sync/service.js) maps
+  each record type to the function that builds its state.
+
+### L: Liskov Substitution
+
+Any object with the same methods and the same behaviour can replace another:
+
+- [`test/fakes/inMemoryUsers.js`](../backend/test/fakes/inMemoryUsers.js) replaces the SQLite identity
+  repository, bcrypt and JWT. The identity service runs unchanged on them in
+  [`test/unit/identity.service.test.js`](../backend/test/unit/identity.service.test.js).
+- `noTransactions` in [`shared/transaction.js`](../backend/src/shared/transaction.js) can replace the
+  SQLite transaction runner in unit tests.
+
+The rule to keep: a fake must behave like the real thing (for example, `findByEmail` is
+case-insensitive in both). A fake that behaves differently breaks substitution and gives false
+confidence.
+
+### I: Interface Segregation
+
+- Each route file receives only what it uses: `syncRoutes({ sync, authenticate })` cannot reach the
+  identity service.
+- The auth middleware needs one function to find a user, so [`app.js`](../backend/src/app.js) passes
+  `users.findById`, not the whole repository.
+- Services list their dependencies at the top of the file in a comment, so you can see the "interface"
+  they expect.
+
+### D: Dependency Inversion
+
+The business rules do not import infrastructure libraries. They receive small interfaces:
+
+| Service needs | Interface | Real implementation | Where it is chosen |
+|---|---|---|---|
+| Check passwords | `{ hash, verify }` | bcrypt, [`shared/security.js`](../backend/src/shared/security.js) | [`app.js`](../backend/src/app.js) |
+| Issue tokens | `{ issue, verify }` | JWT, [`shared/security.js`](../backend/src/shared/security.js) | `app.js` |
+| Save photos | `{ save, pathOf }` | local disk, [`photoStore.js`](../backend/src/modules/incidents/photoStore.js) | `app.js` |
+| All-or-nothing writes | `{ inTransaction }` | SQLite, [`shared/transaction.js`](../backend/src/shared/transaction.js) | `app.js` |
+| Remember retried writes | `{ find, save }` | SQLite, [`shared/idempotency.js`](../backend/src/shared/idempotency.js) | `app.js` |
+
+[`backend/src/app.js`](../backend/src/app.js) is the **composition root**: the only file that picks the
+real implementations and connects them. Moving to PostgreSQL or object storage changes that file and
+the new adapter, nothing else ([ADR-0004](adr/0004-layers-and-dependency-injection.md)).
+
+### Other patterns used
+
+| Pattern | Where | Why |
+|---|---|---|
+| Repository | every `repository.js` | Hide SQL behind domain-named functions |
+| Factory functions | `incidentService({...})`, `createHttpClient({...})` | Build objects with their dependencies |
+| Decorator | `res.json` wrapper in [`shared/idempotency.js`](../backend/src/shared/idempotency.js) | Save the response on its way out without changing handlers |
+| Optimistic concurrency | `expectedVersion` + `updateStatus(... WHERE version = ?)` | Two supervisors cannot overwrite each other |
+| Idempotency key | [`shared/idempotency.js`](../backend/src/shared/idempotency.js) | Q3: a retried request is applied once |
+| Keyset pagination | `listForPost` in the incident repository | Q1: fast, stable pages |
+
+## Checklist for new code
+
+1. Which module does it belong to? Put rules in its service, SQL in its repository, HTTP in its routes.
+2. Does the service need something new (an email sender, a map service)? Define the small interface it
+   needs, write the adapter in `shared/` or the module, and inject it from `app.js`.
+3. Is it a new case status or supervisor action? Add a row to `workflow.js` and an entry to
+   `REVIEW_ACTIONS`, and update the state diagram in `architecture.md`.
+4. Write the unit test with fakes first, then one API test.
