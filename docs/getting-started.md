@@ -7,7 +7,7 @@ This guide takes you from nothing to a running dashboard. It takes about 10 minu
 | Tool | Why | Check it works |
 |---|---|---|
 | [Git](https://git-scm.com/downloads) | Version control | `git --version` |
-| [Node.js 20 or newer (LTS)](https://nodejs.org/) | Runs the backend and the tests | `node --version` |
+| [Node.js 22 or newer (LTS)](https://nodejs.org/) | Runs the backend and the tests | `node --version` |
 | [VS Code](https://code.visualstudio.com/) | Editor | |
 
 Windows users: when the Node.js installer asks about "Tools for Native Modules", tick it. The database
@@ -107,7 +107,7 @@ Then open a pull request on GitHub. The rules are in [CONTRIBUTING.md](../CONTRI
 
 | Problem | Fix |
 |---|---|
-| `npm install` fails on `better-sqlite3` | Install Node.js LTS (20 or 22). On Windows rerun the installer with "Tools for Native Modules" ticked. |
+| `npm install` fails on `better-sqlite3` | Install Node.js 22 or 24 (LTS). The database library needs 22 or newer. On Windows rerun the installer with "Tools for Native Modules" ticked. |
 | `EADDRINUSE: address already in use :::3000` | Another server is running. Stop it, or run `PORT=3001 npm start` (PowerShell: `$env:PORT=3001; npm start`). |
 | Signed in but list says "Your session expired" | The token lasts 1 hour. Sign in again. |
 | Want a clean database | Stop the server and delete `backend/data/`. It is recreated on the next start. |
