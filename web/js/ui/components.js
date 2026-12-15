@@ -14,8 +14,9 @@ export function flagBadge(flag) {
 }
 
 /** Loading, empty and error messages (M2 7.1: show all three states). */
+// An empty text gives an empty template (not ''), so mount(element, message('')) clears the element.
 export const message = (text, kind = 'info') =>
-  (text ? html`<p class="message ${kind}" role="${kind === 'error' ? 'alert' : 'status'}">${text}</p>` : '');
+  (text ? html`<p class="message ${kind}" role="${kind === 'error' ? 'alert' : 'status'}">${text}</p>` : html``);
 
 export function options(items, selected) {
   return items.map(([value, text]) => html`<option value="${value}" ${value === selected ? html`selected` : ''}>${text}</option>`);
