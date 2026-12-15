@@ -31,10 +31,17 @@ const http = createHttpClient({
 const api = createGfsApi(http);
 const sectors = createSectorDirectory(api);
 
+// The title next to the GFS logo says whose screens these are.
+const TITLES = { SUPERVISOR: 'Supervisor Dashboard', ADMIN: 'Admin' };
+const PUBLIC_TITLE = 'Ghana Forest Security';
+
 // Top bar: Sign in / Sign up for visitors; name, admin links and Sign out for signed-in users.
 function showUser() {
   const user = session.user();
   const signedIn = session.isSignedIn();
+  const title = (signedIn && TITLES[user?.role]) || PUBLIC_TITLE;
+  document.querySelector('.brand-title').textContent = title;
+  document.title = `GFS: ${title}`;
   userBox.hidden = !signedIn;
   guestNav.hidden = signedIn;
   adminNav.hidden = !(signedIn && user?.role === 'ADMIN');
