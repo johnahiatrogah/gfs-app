@@ -150,7 +150,50 @@ function investigationService({ incidents, assignments, users, feed, transaction
     }),
 
     rangersForPost: (postId) => users.activeRangersAtPost(postId),
+
+    /**
+     * One assignment. The assigned ranger may read their current one; a supervisor may read any
+     * assignment on a case at their post (including replaced ones). Everything else looks missing (Q5).
+     */
+    get(user, assignmentId) {
+      const a = assignments.findById(assignmentId);
+      if (!a) throw notFound('Assignment not found.');
+      if (user.role === 'RANGER') {
+        if (a.revoked || a.ranger_id !== user.id) throw notFound('Assignment not found.');
+      } else {
+        supervisorCase(user, a.incident_id);
+      }
+      return toAssignment(a);
+    },
+
+    // Every assignment a case has had, oldest first: who was sent, and who replaced whom.
+    forIncident(supervisor, incidentId) {
+      supervisorCase(supervisor, incidentId);
+      return { items: assignments.forIncident(incidentId)
+        .map((a) => ({ ...toAssignment(a), rangerName: users.findById(a.ranger_id)?.name ?? null })) };
+    },
+
+    // The ranger's current assignments, newest first, each with a short summary of its case (ranger web page).
+    mine(ranger) {
+      return {
+        items: assignments.activeForRanger(ranger.id).map((a) => {
+          const i = incidents.findById(a.incident_id);
+          return i && {
+            id: a.id, status: a.status, findings: a.findings, assignedAt: a.created_at,
+            incident: { id: i.id, threatType: i.threat_type, status: i.status, version: i.version,
+              summary: i.description.slice(0, 120), observedAt: i.observed_at, latitude: i.latitude,
+              longitude: i.longitude, locationFlag: i.location_flag, landmark: i.landmark },
+          };
+        }).filter(Boolean),
+      };
+    },
   };
 }
+
+// Database row -> API shape.
+const toAssignment = (a) => ({
+  id: a.id, incidentId: a.incident_id, rangerId: a.ranger_id, assignedBy: a.assigned_by, status: a.status,
+  findings: a.findings, current: !a.revoked, assignedAt: a.created_at, updatedAt: a.updated_at,
+});
 
 module.exports = { investigationService };

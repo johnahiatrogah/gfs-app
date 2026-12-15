@@ -43,6 +43,8 @@ function incidentRepository(db) {
     photos: db.prepare(`SELECT id, mime_type AS mimeType, size_bytes AS sizeBytes, created_at AS createdAt
       FROM photos WHERE incident_id = ? ORDER BY created_at`),
     findPhoto: db.prepare('SELECT * FROM photos WHERE incident_id = ? AND id = ?'),
+    countsForPost: db.prepare(`SELECT status, threat_type, location_flag, COUNT(*) AS n FROM incidents
+      WHERE post_id = ? GROUP BY status, threat_type, location_flag`),
     reporter: db.prepare('SELECT id, name, role, contact FROM users WHERE id = ?'),
     activeAssignment: db.prepare(`SELECT a.*, u.name AS ranger_name FROM assignments a
       JOIN users u ON u.id = a.ranger_id WHERE incident_id = ? AND revoked = 0`),
@@ -73,6 +75,7 @@ function incidentRepository(db) {
     insertPhoto: (photo) => q.insertPhoto.run(photo),
     photos: (incidentId) => q.photos.all(incidentId),
     findPhoto: (incidentId, photoId) => q.findPhoto.get(incidentId, photoId),
+    countsForPost: (postId) => q.countsForPost.all(postId),
     reporter: (id) => q.reporter.get(id),
     activeAssignment: (incidentId) => q.activeAssignment.get(incidentId),
   };

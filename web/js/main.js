@@ -14,6 +14,9 @@ import { createRegisterView } from './views/registerView.js';
 import { createAdminUsersView } from './views/adminUsersView.js';
 import { createHomeView } from './views/homeView.js';
 import { createAdminNewsView } from './views/adminNewsView.js';
+import { createRangerView } from './views/rangerView.js';
+import { createLocalUserView } from './views/localUserView.js';
+import { homeFor, TITLE_FOR_ROLE } from './app/roles.js';
 import { createConnectivity } from './app/connectivity.js';
 import { formatDateTime } from './ui/format.js';
 
@@ -45,15 +48,13 @@ function clearSavedData() {
 const api = createGfsApi(http);
 const sectors = createSectorDirectory(api);
 
-// The title next to the GFS logo says whose screens these are.
-const TITLES = { SUPERVISOR: 'Supervisor Dashboard', ADMIN: 'Admin' };
 const PUBLIC_TITLE = 'Ghana Forest Security';
 
 // Top bar: Sign in / Sign up for visitors; name, admin links and Sign out for signed-in users.
 function showUser() {
   const user = session.user();
   const signedIn = session.isSignedIn();
-  const title = (signedIn && TITLES[user?.role]) || PUBLIC_TITLE;
+  const title = (signedIn && TITLE_FOR_ROLE[user?.role]) || PUBLIC_TITLE;
   document.querySelector('.brand-title').textContent = title;
   document.title = `GFS: ${title}`;
   userBox.hidden = !signedIn;
@@ -70,24 +71,29 @@ function signOut(reason) {
   router.go('/login', { reason });
 }
 
-const loginView = createLoginView({
-  root, api, session,
-  onSignedIn: () => { clearSavedData(); showUser(); router.go(router.home()); },
-});
+// After sign-in (or a local user's sign-up), each role goes to its own page (app/roles.js).
+function signedIn() {
+  clearSavedData();
+  showUser();
+  router.go(router.home());
+}
+const loginView = createLoginView({ root, api, session, onSignedIn: signedIn });
 
 router = createRouter({
   window,
   canEnter: session.isSignedIn,
   loginPath: '/login',
   currentRole: session.role,
-  homePath: (role) => (role === 'ADMIN' ? '/admin/users' : '/incidents'),
+  homePath: homeFor,
   // Each screen says who may see it. The server checks again on every request (Q5).
   routes: [
     { path: '/', view: createHomeView({ root, api, session, dashboardPath: () => router.home() }), public: true },
     { path: '/login', view: loginView, public: true },
-    { path: '/register', view: createRegisterView({ root, api }), public: true },
+    { path: '/register', view: createRegisterView({ root, api, onRegistered: (login) => { session.start(login); signedIn(); } }), public: true },
     { path: '/incidents', view: createIncidentListView({ root, api, sectors, router: { go: (...a) => router.go(...a) } }), roles: ['SUPERVISOR'] },
     { path: '/incidents/:id', view: createCaseView({ root, api, sectors }), roles: ['SUPERVISOR'] },
+    { path: '/ranger', view: createRangerView({ root, api }), roles: ['RANGER'] },
+    { path: '/my-tips', view: createLocalUserView({ root, api }), roles: ['PUBLIC'] },
     { path: '/admin/users', view: createAdminUsersView({ root, api }), roles: ['ADMIN'] },
     { path: '/admin/news', view: createAdminNewsView({ root, api }), roles: ['ADMIN'] },
   ],

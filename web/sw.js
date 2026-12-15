@@ -25,6 +25,7 @@ const CACHEABLE_API = [
   /^\/api\/v1\/incidents(\?|$)/,
   /^\/api\/v1\/incidents\/[^/]+$/,
   /^\/api\/v1\/incidents\/[^/]+\/possible-duplicates$/,
+  /^\/api\/v1\/me\/(reports|assignments)(\?|$)/,
 ];
 
 self.addEventListener('install', (event) => {
