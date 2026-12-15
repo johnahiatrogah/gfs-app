@@ -21,7 +21,7 @@ export function createHomeView({ root, api, session, dashboardPath }) {
              Rangers investigate; supervisors at each ranger post review every report.</p>
           <p class="hero-actions">
             ${signedIn
-              ? html`<a class="button" href="#${dashboardPath()}">Open the dashboard</a>`
+              ? html`<a class="button" href="#${dashboardPath()}">Go to my page</a>`
               : html`<a class="button" href="#/register">Sign up</a> <a class="button secondary" href="#/login">Sign in</a>`}
           </p>
         </div>

@@ -9,7 +9,7 @@ mobile data. All data in this repository is synthetic.
 
 | Client | Users | Status |
 |---|---|---|
-| **Supervisor web dashboard** (`web/`) | Supervisors at a ranger post | Building now |
+| **Web app** (`web/`) | Supervisors, rangers, local users and admins: one sign-in page, each role gets its own page | Building now |
 | Android app (later) | Members of the public and rangers | Planned |
 | Shared REST API (`backend/`) | Both clients | Building now |
 
@@ -23,16 +23,17 @@ mobile data. All data in this repository is synthetic.
             │  HTTPS, JSON, /api/v1          │
             └───────────────┬────────────────┘
                  ┌──────────▼───────────┐
-                 │  Backend: modular    │  identity · incidents ·
-                 │  monolith (Node.js)  │  investigations · sync
-                 └──────────┬───────────┘
-                 ┌──────────▼───────────┐
-                 │ Database (SQLite now,│
-                 │ PostgreSQL later)    │
-                 └──────────────────────┘
+                 │  API gateway :3000   │  routing, token check
+                 └──┬────┬────┬────┬──┬─┘
+        ┌───────────┘    │    │    │  └────────────┐
+  ┌─────▼────┐ ┌─────────▼┐ ┌─▼────────────┐ ┌─────▼┐ ┌──────┐
+  │ identity │ │incidents │ │investigations│ │ sync │ │ news │  one Node.js
+  └─────┬────┘ └────┬─────┘ └──────┬───────┘ └──┬───┘ └──┬───┘  service each
+     [db]        [db]           [db]          [db]     [db]    own SQLite file
 ```
 
-Why this shape: [ADR-001](docs/adr/0001-modular-monolith.md). The full description, with C4 diagrams, is
+Why this shape: [ADR-0008](docs/adr/0008-microservices-with-api-gateway.md) (microservices, a database
+each, behind one gateway), which replaced the modular monolith of [ADR-0001](docs/adr/0001-modular-monolith.md). The full description, with C4 diagrams, is
 in [docs/architecture.md](docs/architecture.md).
 
 ## Documentation

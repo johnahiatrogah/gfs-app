@@ -1,7 +1,7 @@
 // The case workflow is a data table, so it can be checked exhaustively without a server.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { TRANSITIONS, canTransition } = require('../../src/modules/investigations/workflow');
+const { TRANSITIONS, canTransition } = require('../../src/services/incidents/workflow');
 
 const STATUSES = ['REPORTED', 'ASSIGNED', 'IN_PROGRESS', 'FINDINGS_SUBMITTED', 'DUPLICATE', 'CLOSED'];
 

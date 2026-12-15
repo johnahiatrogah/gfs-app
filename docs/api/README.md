@@ -24,28 +24,81 @@ Base URL: `http://localhost:3000/api/v1` during development.
 | 200 / 201 | Done / created |
 | 400 | Validation failed (`VALIDATION_FAILED`, `IDEMPOTENCY_KEY_REQUIRED`, `MALFORMED_JSON`) |
 | 401 | Not signed in or token expired (`UNAUTHENTICATED`) |
-| 403 | Signed in, but your role cannot do this (`FORBIDDEN`), or the account is waiting for approval (`ACCOUNT_PENDING`) |
+| 403 | Signed in, but your role cannot do this (`FORBIDDEN`), the account is waiting for approval (`ACCOUNT_PENDING`), the role picked at sign-in is not the account's (`ROLE_MISMATCH`), or the current password is wrong (`WRONG_PASSWORD`) |
 | 404 | Not found, or not yours to see |
 | 409 | `VERSION_CONFLICT`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`, `EMAIL_TAKEN`, `NOT_PENDING` |
 | 413 | Photo larger than 5 MB |
+| 503 | One service is not responding (`TEMPORARILY_UNAVAILABLE`); retry later |
 
-## Endpoints the dashboard uses
+## All endpoints, by service (ADR-0008)
 
-| Feature | Request |
-|---|---|
-| Sign in | `POST /auth/login` (pending accounts get `403 ACCOUNT_PENDING`) |
-| Request an account (no sign-in) | `GET /posts`, then `POST /auth/account-requests` `{ name, email, password, role, postId }` |
-| Homepage news (no sign-in) | `GET /news?limit=6&cursor=` |
-| Admin: publish, edit, delete news | `POST /admin/news`, `PUT /admin/news/{id}`, `DELETE /admin/news/{id}` |
-| Admin: list, approve, deactivate, reject | `GET /admin/users`, `PATCH /admin/users/{id}` `{ active }`, `DELETE /admin/users/{id}` |
-| Sector names | `GET /sectors` |
-| Report list with filters | `GET /incidents?status=&threatType=&locationFlag=&cursor=` |
-| Case detail | `GET /incidents/{id}` |
-| Photos (on demand) | `GET /incidents/{id}/photos/{photoId}` |
-| Possible duplicates | `GET /incidents/{id}/possible-duplicates` |
-| Rangers to assign | `GET /rangers` |
-| Assign / reassign | `POST /incidents/{id}/assignments` `{ rangerId, expectedVersion }` |
-| Mark duplicate | `PATCH /incidents/{id}` `{ status: "DUPLICATE", duplicateOf, expectedVersion }` |
-| Dismiss / record outcome | `PATCH /incidents/{id}` `{ status: "CLOSED", outcome, note?, expectedVersion }` |
+Clients call every endpoint on the gateway (`/api/v1`); the gateway sends it to the service that owns it
+([`gateway/routes.js`](../../backend/src/gateway/routes.js)). 37 operations in all; the list below and
+[openapi.yaml](openapi.yaml) match the code exactly. "Key" marks writes that need an `Idempotency-Key`.
+
+### Identity service (accounts, sign-in, posts, sectors)
+
+| Method and path | Who | What |
+|---|---|---|
+| `POST /auth/login` | anyone | Sign in; optional `role` must match the account (`403 ROLE_MISMATCH`) |
+| `POST /auth/register` | anyone | Local user creates an account and is signed in |
+| `POST /auth/account-requests` | anyone | Supervisor or ranger asks for an account (locked until approved) |
+| `GET /posts` | anyone | Ranger posts, for the sign-up form |
+| `GET /sectors` | signed in | Forest sectors and their posts |
+| `GET /me` | signed in | My profile |
+| `PATCH /me` | signed in | Change my name (and contact, local users only) |
+| `PUT /me/password` | signed in | Change my password (safe to retry) |
+| `GET /admin/users` | admin | All accounts, pending requests first |
+| `POST /admin/users` | admin | Create an account |
+| `GET /admin/users/{id}` | admin | One account |
+| `PATCH /admin/users/{id}` | admin | Approve, activate or deactivate `{ active }` |
+| `DELETE /admin/users/{id}` | admin | Reject a pending request |
+
+### Incidents service (reports, cases, photos)
+
+| Method and path | Who | What |
+|---|---|---|
+| `POST /incidents` | ranger, local user | New report or tip (Key) |
+| `GET /incidents` | supervisor | Cases at my post, filters `status`, `threatType`, `locationFlag`, paged |
+| `GET /incidents/stats` | supervisor | Counts for my post by status, threat, position quality |
+| `GET /incidents/{id}` | supervisor, involved ranger | Case detail with history, photos, assignment |
+| `GET /incidents/{id}/history` | supervisor, involved ranger | History only |
+| `GET /incidents/{id}/possible-duplicates` | supervisor | Nearby open cases of the same threat |
+| `GET /incidents/{id}/photos` | supervisor, involved ranger | Photo list (no bytes) |
+| `POST /incidents/{id}/photos` | the reporter | Attach a photo, multipart, max 5 MB (Key) |
+| `GET /incidents/{id}/photos/{photoId}` | supervisor, involved ranger | Photo bytes |
+| `GET /me/reports` | ranger, local user | My reports, paged |
+| `GET /me/reports/{id}` | the reporter | One of my reports (local users see progress words only) |
+
+### Investigations service (assignments, review, progress)
+
+| Method and path | Who | What |
+|---|---|---|
+| `GET /rangers` | supervisor | Active rangers at my post |
+| `POST /incidents/{id}/assignments` | supervisor | Assign or reassign `{ rangerId, expectedVersion }` (Key) |
+| `GET /incidents/{id}/assignments` | supervisor | Every assignment the case has had |
+| `PATCH /incidents/{id}` | supervisor | Mark duplicate, dismiss or close with outcome `{ status, expectedVersion, ... }` (Key) |
+| `GET /me/assignments` | ranger | My current assignments with a case summary |
+| `GET /assignments/{id}` | assigned ranger, supervisor | One assignment |
+| `PATCH /assignments/{id}` | assigned ranger | Start, or submit findings `{ status, expectedVersion, findings? }` (Key) |
+
+### Sync service (offline rangers)
+
+| Method and path | Who | What |
+|---|---|---|
+| `GET /sync?cursor=` | ranger | Changes since my last cursor: `{ changes, nextCursor, hasMore }` |
+
+### News service (homepage)
+
+| Method and path | Who | What |
+|---|---|---|
+| `GET /news` | anyone | Latest articles, paged |
+| `GET /news/{id}` | anyone | One article |
+| `POST /admin/news` | admin | Publish |
+| `PUT /admin/news/{id}` | admin | Edit |
+| `DELETE /admin/news/{id}` | admin | Delete |
+
+Not part of the public API: `GET /health` on the gateway (is every service up?), and each service's
+`/internal/...` endpoints, which the gateway never routes (see [architecture.md](../architecture.md)).
 
 Try them by hand with [requests.http](requests.http).

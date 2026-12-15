@@ -2,7 +2,7 @@
 // This works because the service receives its dependencies instead of creating them (DIP).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { identityService } = require('../../src/modules/identity/service');
+const { identityService } = require('../../src/services/identity/service');
 const { inMemoryUsers, fakeHasher, fakeTokens } = require('../fakes/inMemoryUsers');
 
 const kofi = { id: 'usr_kofi', email: 'kofi@gfs.test', password_hash: 'hashed:Passw0rd!', name: 'Kofi', role: 'RANGER', post_id: 'post_atewa' };
@@ -71,4 +71,11 @@ test('only pending requests can be rejected', () => {
   const req = s.requestAccount({ email: 'r@gfs.test', password: 'longenough', name: 'R', role: 'RANGER', postId: 'post_atewa' });
   s.rejectRequest(req.id);
   assert.equal(users.findById(req.id), undefined);
+});
+
+test('login with a role: the right role passes, another role is refused after the password check', () => {
+  const s = make();
+  assert.equal(s.login('kofi@gfs.test', 'Passw0rd!', 'RANGER').role, 'RANGER');
+  assert.throws(() => s.login('kofi@gfs.test', 'Passw0rd!', 'ADMIN'), { status: 403, code: 'ROLE_MISMATCH' });
+  assert.throws(() => s.login('kofi@gfs.test', 'wrong', 'ADMIN'), { status: 401 });
 });

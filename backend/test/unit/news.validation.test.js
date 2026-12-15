@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { validate } = require('../../src/modules/news/service');
+const { validate } = require('../../src/services/news/service');
 
 const ok = { title: 'A good title', summary: 'A short summary line', body: 'Some body text here', category: 'LANDS' };
 

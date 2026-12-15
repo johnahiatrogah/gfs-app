@@ -115,3 +115,18 @@ textarea { font: inherit; padding: .45rem .6rem; border: 1px solid var(--line); 
 @media (max-width: 680px) { .hero { flex-direction: column; text-align: center; } .hero-actions { justify-content: center; } }
 .offline-banner { margin: 0; padding: .55rem 1rem; background: #fdf1d2; color: #5c4400; border-bottom: 1px solid #ecd28f; text-align: center; font-weight: 600; }
 .offline-banner[hidden] { display: none; }
+
+/* Sign in as (one page, four kinds of account) */
+.role-choice { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .75rem; display: grid; gap: .35rem; margin: 0; }
+.role-choice legend { font-weight: 600; padding: 0 .3rem; }
+.role-option { display: flex; gap: .6rem; align-items: flex-start; font-weight: 400; padding: .35rem; border-radius: 6px; cursor: pointer; }
+.role-option:has(input:checked) { background: var(--green-light); }
+.role-option input { margin-top: .25rem; }
+.role-option > span { display: grid; }
+[hidden] { display: none !important; }
+
+/* Ranger and local user pages */
+.assignment-list { list-style: none; padding: 0; display: grid; gap: .75rem; margin: .75rem 0 1.25rem; }
+.assignment p { margin: .4rem 0; }
+.findings-form { display: grid; gap: .5rem; max-width: 560px; }
+.report-form { display: grid; gap: .6rem; max-width: 560px; margin-top: .5rem; }

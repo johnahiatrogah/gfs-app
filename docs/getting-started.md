@@ -58,6 +58,11 @@ cd backend
 npm start
 ```
 
+This one command starts all six parts of the backend (ADR-0008), each in its own Node process: the API
+gateway on port 3000 and the identity, incidents, investigations, sync and news services on ports 3001
+to 3005. Every line in the terminal starts with the name of the part that printed it, for example
+`[incidents] listening on ...`. Press `Ctrl+C` once to stop them all.
+
 Open <http://localhost:3000/>. You see the public homepage with the latest news. Click **Sign in** at the
 top right and use one of these accounts:
 
@@ -80,8 +85,13 @@ cd backend
 npm run demo-data
 ```
 
-You can also press `F5` in VS Code and pick **Run backend**: this starts the server with the debugger
-attached, so breakpoints in `backend/src` work.
+You can also press `F5` in VS Code and pick **Run backend**: this starts all services with the debugger
+attached to each process, so breakpoints in `backend/src` work.
+
+To restart only one service (for example after editing the news service), stop `npm start` and run the
+others by hand, or in a second terminal run `npm run service -- news` while that port is free. To see
+what happens when a service is down, run all services except one and use the app: see
+`docs/architecture.md`, section 7.
 
 ### Production mode (what Q1 is measured on)
 
@@ -99,10 +109,11 @@ Then start the server with two settings. In PowerShell:
 ```powershell
 $env:NODE_ENV = "production"
 $env:JWT_SECRET = "change-me"
+$env:INTERNAL_SECRET = "change-me-too"
 npm start
 ```
 
-On Mac or Linux: `NODE_ENV=production JWT_SECRET=change-me npm start`. Close the terminal (or run
+On Mac or Linux: `NODE_ENV=production JWT_SECRET=change-me INTERNAL_SECRET=change-me-too npm start`. Close the terminal (or run
 `Remove-Item Env:NODE_ENV` in PowerShell) to go back to development mode.
 
 ## 5. Try the API by hand
@@ -131,8 +142,9 @@ Then open a pull request on GitHub. The rules are in [CONTRIBUTING.md](../CONTRI
 | `npm install` shows `gyp ERR!` | You are on an old branch that still used `better-sqlite3`. Run `git pull`, delete the `backend/node_modules` folder, and run `npm install` again. |
 | `No such built-in module: node:sqlite` | Your Node.js is older than 22.5. Install the current LTS from nodejs.org. |
 | `npm start` fails in PowerShell with "running scripts is disabled" | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then try again. |
-| `EADDRINUSE: address already in use :::3000` | Another server is running. Stop it (`Ctrl+C` in its terminal), or use another port: in PowerShell `$env:PORT = "3001"` then `npm start`. |
+| `EADDRINUSE: address already in use` | Another copy of the backend is running (ports 3000 to 3005). Stop it (`Ctrl+C` in its terminal). To move the gateway, in PowerShell `$env:PORT = "8080"` then `npm start`; services use `IDENTITY_PORT`, `INCIDENTS_PORT` and so on. |
+| `503 TEMPORARILY_UNAVAILABLE` "not responding" | One service stopped. Look in the terminal for the line `[name] stopped`; `npm start` stops the others too, so start it again. |
 | Signed in but list says "Your session expired" | The token lasts 1 hour. Sign in again. |
 | The page still looks old after switching branches | Stop the server (`Ctrl+C`), run `git branch --show-current` to check the branch, start it again, then press `Ctrl+F5` in the browser. |
 | The page shows old data or the yellow offline banner when you are online | The browser saved a copy for offline use (ADR-0007). Press `Ctrl+F5`. To reset fully: `F12` → **Application** → **Storage** → **Clear site data**. |
-| Want a clean database | Stop the server and delete the `backend/data` folder. It is recreated on the next start. |
+| Want a clean database | Stop the server and delete the `backend/data` folder. Each service recreates its own file (`identity.db`, `incidents.db`, ...) on the next start. An old `gfs.db` from before the split is no longer used; run `npm run demo-data` again. |
