@@ -10,7 +10,7 @@ and test quickly. It must support transactions (Q3: zero duplicates) and be port
 database later.
 
 ## Options considered
-1. **Node.js + Express + SQLite (better-sqlite3).** Same language as the web dashboard; no database
+1. **Node.js + Express + SQLite.** Same language as the web dashboard; no database
    server to install; real SQL and transactions; tests run in memory in under a second.
 2. **Spring Boot (Kotlin) + PostgreSQL.** Same language as the Android app; heavier setup (JDK, Gradle,
    a running PostgreSQL) on every team laptop.
@@ -20,6 +20,13 @@ database later.
 
 ## Decision
 Option 1. Repositories are the only code that writes SQL, so moving to PostgreSQL changes one layer.
+
+### Update (2026-12-15): built-in SQLite driver
+The first driver, `better-sqlite3`, compiles C++ code during `npm install` when no prebuilt binary
+matches the machine. On a team member's Windows laptop that failed (`node-gyp ... not ok`). We now use
+Node's built-in `node:sqlite`, so installing needs no build tools at all. It is marked experimental in
+Node 22, so the npm scripts pass `--experimental-sqlite`. Only `backend/src/db/connection.js` knows
+which driver is used (an adapter), so the switch changed one file.
 
 ## Consequences
 - Good: `npm install && npm test` is the whole setup; one language for web and backend.

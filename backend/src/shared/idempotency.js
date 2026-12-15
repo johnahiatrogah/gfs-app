@@ -9,7 +9,7 @@ const { badRequest, conflict } = require('./errors');
  *   - Same key, different request: 409 IDEMPOTENCY_KEY_REUSED.
  * Keys belong to one user. The store is injected, so this middleware has no SQL in it.
  *
- * Note: better-sqlite3 is synchronous, so check -> handler -> save cannot interleave inside one
+ * Note: node:sqlite is synchronous, so check -> handler -> save cannot interleave inside one
  * Node process. Several processes would need a unique constraint in a shared database.
  */
 function idempotency(store) {

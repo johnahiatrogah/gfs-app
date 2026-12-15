@@ -1,7 +1,7 @@
 # Backend: GFS REST API
 
-Modular monolith ([ADR-0001](../docs/adr/0001-modular-monolith.md)) in Node.js, Express and SQLite
-([ADR-0002](../docs/adr/0002-backend-stack.md)). It also serves the supervisor dashboard from `../web`.
+Modular monolith ([ADR-0001](../docs/adr/0001-modular-monolith.md)) in Node.js, Express and Node's
+built-in SQLite, so installing needs no build tools ([ADR-0002](../docs/adr/0002-backend-stack.md)). It also serves the supervisor dashboard from `../web`.
 
 ```
 src/
@@ -32,7 +32,7 @@ scripts/
 | `npm test` | Run all tests; writes `evidence/*.json` |
 | `npm start` | API on <http://localhost:3000/api/v1>, dashboard on <http://localhost:3000/> |
 | `npm run demo-data` | Add synthetic cases (server must be running) |
-| `npm run measure-q1` | Q1 evidence (needs `npm i -D playwright && npx playwright install chromium`) |
+| `npm run measure-q1` | Q1 evidence (needs Playwright: `npm i -D playwright`, then `npx playwright install chromium`) |
 
 ## Settings
 
