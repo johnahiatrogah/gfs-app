@@ -17,6 +17,9 @@ export function createHttpClient({
   fetchFn = (...args) => globalThis.fetch(...args),
   getToken = () => null,
   onUnauthorized = () => {},
+  // Told after every answer whether it came from the server (null) or from the copy saved on this
+  // device by the service worker while offline (the ISO time it was saved). See web/sw.js.
+  onSource = () => {},
   newIdempotencyKey = () => globalThis.crypto.randomUUID(),
 }) {
   function headersFor({ json, idempotent }) {
@@ -33,8 +36,14 @@ export function createHttpClient({
     try {
       return await fetchFn(baseUrl + path, init);
     } catch {
-      throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach the server. Check your connection and try again.');
+      onSource('none');
+      throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach the server, so nothing was saved. Check your connection and try again.');
     }
+  }
+
+  function noteSource(res) {
+    const savedAt = res.headers.get('x-gfs-offline');
+    onSource(savedAt || null);
   }
 
   async function fail(res, hadToken) {
@@ -51,6 +60,7 @@ export function createHttpClient({
       const hadToken = !!getToken();
       const json = body !== undefined;
       const res = await send(path, { method, headers: headersFor({ json, idempotent }), body: json ? JSON.stringify(body) : undefined });
+      noteSource(res);
       if (!res.ok) return fail(res, hadToken);
       return res.status === 204 ? null : res.json();
     },

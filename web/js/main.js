@@ -14,6 +14,8 @@ import { createRegisterView } from './views/registerView.js';
 import { createAdminUsersView } from './views/adminUsersView.js';
 import { createHomeView } from './views/homeView.js';
 import { createAdminNewsView } from './views/adminNewsView.js';
+import { createConnectivity } from './app/connectivity.js';
+import { formatDateTime } from './ui/format.js';
 
 const root = document.querySelector('#app');
 const userBox = document.querySelector('#user-box');
@@ -21,13 +23,25 @@ const guestNav = document.querySelector('#guest-nav');
 const adminNav = document.querySelector('#admin-nav');
 
 const session = createSession(window.sessionStorage);
+const connectivity = createConnectivity({ banner: document.querySelector('#offline-banner'), window, formatTime: formatDateTime });
 let router; // created below; the HTTP client needs it to send expired sessions to sign-in
 
 const http = createHttpClient({
   baseUrl: '/api/v1',
   getToken: session.token,
   onUnauthorized: () => signOut('expired'),
+  onSource: connectivity.report,
 });
+
+// Offline-first (ADR-0007): the service worker keeps a copy of the app and of what was last seen.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
+// Shared computers: forget saved case data when someone signs out or a new person signs in.
+function clearSavedData() {
+  navigator.serviceWorker?.controller?.postMessage('clear-data');
+}
 const api = createGfsApi(http);
 const sectors = createSectorDirectory(api);
 
@@ -50,6 +64,7 @@ function showUser() {
 
 function signOut(reason) {
   session.end();
+  clearSavedData();
   sectors.reset();
   showUser();
   router.go('/login', { reason });
@@ -57,7 +72,7 @@ function signOut(reason) {
 
 const loginView = createLoginView({
   root, api, session,
-  onSignedIn: () => { showUser(); router.go(router.home()); },
+  onSignedIn: () => { clearSavedData(); showUser(); router.go(router.home()); },
 });
 
 router = createRouter({
@@ -80,4 +95,5 @@ router = createRouter({
 
 document.querySelector('#logout').addEventListener('click', () => signOut());
 showUser();
+connectivity.render();
 router.start();

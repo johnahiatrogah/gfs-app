@@ -21,6 +21,14 @@ Plain HTML, CSS and JavaScript modules, no framework and no build step
 | Dismiss a false tip with a reason | case page (Reported) | `PATCH /incidents/{id}` |
 | Record the outcome after findings | case page (Findings submitted) | `PATCH /incidents/{id}` |
 
+### Offline (ADR-0007)
+
+After one visit, the homepage, the report list and any case you opened keep working with no connection.
+A yellow banner says when the information was saved. Decisions (assign, duplicate, close) need a
+connection: offline they say "nothing was saved". Signing out deletes saved case data from the computer.
+
+![Homepage offline](../docs/images/offline-homepage.png)
+
 If another supervisor changes a case while you are looking at it, your action is refused with
 `409 VERSION_CONFLICT`; the page reloads the case and tells you.
 
@@ -32,7 +40,7 @@ How the code is organised and why: [docs/design-principles.md](../docs/design-pr
 |---|---|
 | `npm install` | Installs esbuild (used only by the build) |
 | `npm test` | Unit tests with Node's built-in runner and fakes, no browser needed |
-| `npm run build` | Bundles the modules into `dist/` for production (Q1: one script file instead of 14) |
+| `npm run build` | Bundles the modules into `dist/` for production (Q1: one script file instead of 20), and copies `sw.js` |
 
 ![Homepage](../docs/images/homepage.png)
 ![Sign in](../docs/images/sign-in.png)

@@ -23,6 +23,7 @@ export function explainError(err) {
     case 'VERSION_CONFLICT': return 'Someone else updated this case first. The latest version is shown below; check it and try again.';
     case 'INVALID_TRANSITION': return 'This action is no longer possible for the case in its current status.';
     case 'NETWORK_ERROR': return err.message;
+    case 'OFFLINE': return "You're offline and this hasn't been saved on this device yet. Open it once while online.";
     default: return err?.message || 'Something went wrong.';
   }
 }

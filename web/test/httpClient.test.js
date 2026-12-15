@@ -56,3 +56,11 @@ test('no connection becomes NETWORK_ERROR', async () => {
   const http = createHttpClient({ baseUrl: '', fetchFn: async () => { throw new TypeError('Failed to fetch'); } });
   await assert.rejects(http.request('/x'), { code: 'NETWORK_ERROR', status: 0 });
 });
+
+test('answers served from the offline copy are reported with their saved time', async () => {
+  const seen = [];
+  const fn = async () => ({ ok: true, status: 200, headers: { get: (h) => (h === 'x-gfs-offline' ? '2026-12-15T10:00:00Z' : 'application/json') }, json: async () => ({}) });
+  const http = createHttpClient({ baseUrl: '', fetchFn: fn, onSource: (s) => seen.push(s) });
+  await http.request('/news');
+  assert.deepEqual(seen, ['2026-12-15T10:00:00Z']);
+});
