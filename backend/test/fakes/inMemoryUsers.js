@@ -12,6 +12,8 @@ function inMemoryUsers(seedUsers = [], posts = ['post_atewa']) {
     list: () => [...rows.values()].map(({ id, email, name, role, post_id: postId, active, pending }) => (
       { id, email, name, role, postId, active: !!active, pending: !!pending })),
     setActive: (id, active) => Object.assign(rows.get(id), { active: active ? 1 : 0, pending: 0 }),
+    updateProfile: (id, { name, contact }) => Object.assign(rows.get(id), { name, contact }),
+    setPassword: (id, hash) => Object.assign(rows.get(id), { password_hash: hash }),
     removePending: (id) => (rows.get(id)?.pending ? rows.delete(id) : false),
     posts: () => posts.map((id) => ({ id, name: id })),
     postExists: (id) => posts.includes(id),

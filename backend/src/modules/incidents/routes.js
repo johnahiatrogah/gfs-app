@@ -21,6 +21,18 @@ function incidentRoutes({ incidents, authenticate, idempotent, maxPhotoBytes }) 
   r.get('/me/reports', authenticate, requireRole('PUBLIC', 'RANGER'),
     (req, res) => res.json(incidents.listOwn(req.user, req.query)));
 
+  // Before /incidents/:id, so "stats" is not read as an incident id.
+  r.get('/incidents/stats', authenticate, requireRole('SUPERVISOR'), (req, res) => res.json(incidents.stats(req.user)));
+
+  r.get('/me/reports/:id', authenticate, requireRole('PUBLIC', 'RANGER'),
+    (req, res) => res.json(incidents.ownReport(req.user, req.params.id)));
+
+  r.get('/incidents/:id/history', authenticate, requireRole('RANGER', 'SUPERVISOR'),
+    (req, res) => res.json(incidents.history(req.user, req.params.id)));
+
+  r.get('/incidents/:id/photos', authenticate, requireRole('RANGER', 'SUPERVISOR'),
+    (req, res) => res.json(incidents.photoList(req.user, req.params.id)));
+
   r.get('/incidents/:id/possible-duplicates', authenticate, requireRole('SUPERVISOR'),
     (req, res) => res.json(incidents.possibleDuplicates(req.user, req.params.id)));
 

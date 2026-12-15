@@ -9,7 +9,7 @@ mobile data. All data in this repository is synthetic.
 
 | Client | Users | Status |
 |---|---|---|
-| **Supervisor web dashboard** (`web/`) | Supervisors at a ranger post | Building now |
+| **Web app** (`web/`) | Supervisors, rangers, local users and admins: one sign-in page, each role gets its own page | Building now |
 | Android app (later) | Members of the public and rangers | Planned |
 | Shared REST API (`backend/`) | Both clients | Building now |
 

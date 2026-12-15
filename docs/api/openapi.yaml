@@ -7,6 +7,8 @@ info:
     (supervisors). Scope from the M1 proposal: suspected mining, suspected logging and forest fire reports.
     Every write marked "idempotent" requires an Idempotency-Key header (client UUID).
     Errors use { code, message }.
+    The API is served by one backend (modular monolith, ADR-0001) organised into five modules
+    (identity, incidents, investigations, sync, news); this file lists every operation, grouped by module.
 servers:
   - url: http://localhost:3000/api/v1
 security:
@@ -65,12 +67,13 @@ components:
 paths:
   /auth/login:
     # 403 ACCOUNT_PENDING when the password is right but an admin has not approved the account yet
+    # 403 ROLE_MISMATCH when `role` is sent and is not the account's role (checked after the password)
     post:
       security: []
-      summary: Sign in (ranger, supervisor or admin)
+      summary: Sign in (supervisor, ranger, local user or admin)
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } } } }
+        content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string }, role: { type: string, enum: [SUPERVISOR, RANGER, PUBLIC, ADMIN], description: 'Optional. The role picked on the sign-in page; must match the account.' } } } } }
       responses:
         '200':
           description: Signed in
@@ -99,6 +102,24 @@ paths:
     get:
       summary: The caller's own reports. Public reporters see progress only (RECEIVED, UNDER_INVESTIGATION, CLOSED).
       responses: { '200': { description: Own reports with nextCursor } }
+  /me/reports/{id}:
+    get:
+      summary: One of my own reports (reporter only). Local users see progress words only (RECEIVED, UNDER_INVESTIGATION, CLOSED), no version or outcome.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: 'id, threatType, description, observedAt, createdAt, status, locationFlag, sectorId, landmark, photoCount (+ version, outcome for rangers)' }, '404': { $ref: '#/components/responses/Error404' } }
+  /me/assignments:
+    get:
+      summary: Ranger only. My current assignments, newest first, each with a short summary of its case (for the ranger web page).
+      responses: { '200': { description: 'items: [{ id, status, findings, assignedAt, incident: { id, threatType, status, version, summary, observedAt, latitude, longitude, locationFlag, landmark } }]' }, '403': { $ref: '#/components/responses/Error403' } }
+  /incidents/stats:
+    get:
+      summary: Supervisor. Case counts for my post by status, threat type and position quality.
+      responses: { '200': { description: '{ total, byStatus: { REPORTED: 3, ... }, byThreat: { MINING: 2, ... }, byLocationFlag: { OK: 4, WEAK: 1 } }' }, '403': { $ref: '#/components/responses/Error403' } }
+  /incidents/{id}/history:
+    get:
+      summary: The case history alone (same access as GET /incidents/{id}). A public reporter's name is hidden from rangers.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: 'items: [{ event, fromStatus, toStatus, version, note, at, actor }]' }, '404': { $ref: '#/components/responses/Error404' } }
   /incidents/{id}/possible-duplicates:
     get:
       summary: Supervisor sees open reports of the same threat within 1 km (or the same sector) and 7 days
@@ -128,6 +149,10 @@ paths:
         '200': { description: Case }
         '404': { $ref: '#/components/responses/Error404' }
   /incidents/{id}/photos:
+    get:
+      summary: List a case's photos (ids and sizes, no bytes), same access as GET /incidents/{id}
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: 'items: [{ id, mimeType, sizeBytes, createdAt }]' }, '404': { $ref: '#/components/responses/Error404' } }
     post:
       summary: Reporting ranger attaches a photo (idempotent, max 5 MB, JPEG/PNG/WebP)
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/IdempotencyKey' }]
@@ -141,6 +166,10 @@ paths:
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { name: photoId, in: path, required: true, schema: { type: string } }]
       responses: { '200': { description: Image bytes }, '404': { $ref: '#/components/responses/Error404' } }
   /incidents/{id}/assignments:
+    get:
+      summary: Supervisor. Every assignment the case has had, oldest first (current false = replaced)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: 'items: [{ id, incidentId, rangerId, rangerName, assignedBy, status, findings, current, assignedAt, updatedAt }]' }, '404': { $ref: '#/components/responses/Error404' } }
     post:
       summary: Supervisor assigns or reassigns the case (idempotent)
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/IdempotencyKey' }]
@@ -149,6 +178,10 @@ paths:
         '201': { description: Assigned, content: { application/json: { schema: { $ref: '#/components/schemas/WorkflowResult' } } } }
         '409': { $ref: '#/components/responses/Error409' }
   /assignments/{id}:
+    get:
+      summary: One assignment. The assigned ranger (current one only) or a supervisor of the case's post.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: '{ id, incidentId, rangerId, assignedBy, status, findings, current, assignedAt, updatedAt }' }, '404': { $ref: '#/components/responses/Error404' } }
     patch:
       summary: Assigned ranger starts work or submits findings (idempotent)
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/IdempotencyKey' }]
@@ -190,6 +223,12 @@ paths:
         - { name: limit, in: query, schema: { type: integer, default: 6, maximum: 100 } }
         - { name: cursor, in: query, schema: { type: string } }
       responses: { '200': { description: "{ items: [{ id, title, summary, body, category, sourceName, sourceUrl, publishedAt }], nextCursor }" } }
+  /news/{id}:
+    get:
+      security: []
+      summary: One news article (for a shareable link)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: '{ id, title, summary, body, category, sourceName, sourceUrl, publishedAt, updatedAt }' }, '404': { $ref: '#/components/responses/Error404' } }
   /admin/news:
     post:
       summary: Admin publishes a news article
@@ -212,7 +251,24 @@ paths:
   /admin/users:
     get: { summary: Admin lists accounts, responses: { '200': { description: Users } } }
     post: { summary: Admin creates an account, responses: { '201': { description: Created } } }
+  /me:
+    get:
+      summary: My own profile (any signed-in role)
+      responses: { '200': { description: '{ id, email, name, role, postId, postName, contact, createdAt }' }, '401': { $ref: '#/components/responses/Error401' } }
+    patch:
+      summary: Change my name, and for a local user the optional contact. Role, post and email are set by an admin only.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { name: { type: string, maxLength: 100 }, contact: { type: string, nullable: true, maxLength: 100 } } } } } }
+      responses: { '200': { description: The updated profile }, '400': { $ref: '#/components/responses/Error400' } }
+  /me/password:
+    put:
+      summary: Change my password. Safe to retry; a repeat after success also answers 200.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [currentPassword, newPassword], properties: { currentPassword: { type: string }, newPassword: { type: string, minLength: 8 } } } } } }
+      responses: { '200': { description: '{ changed: true }' }, '403': { description: WRONG_PASSWORD } }
   /admin/users/{id}:
+    get:
+      summary: Admin reads one account (no password hash)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: '{ id, email, name, role, postId, postName, active, pending, createdAt }' }, '404': { $ref: '#/components/responses/Error404' } }
     patch:
       summary: Admin approves a request, or activates or deactivates an account
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]

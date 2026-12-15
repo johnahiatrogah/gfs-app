@@ -1,4 +1,4 @@
-# Web: supervisor dashboard
+# Web: GFS web app (supervisors, rangers, local users, admins)
 
 Plain HTML, CSS and JavaScript modules, no framework and no build step
 ([ADR-0003](../docs/adr/0003-web-dashboard-plain-js.md)). The backend serves this folder, so run it with
@@ -9,8 +9,10 @@ Plain HTML, CSS and JavaScript modules, no framework and no build step
 | Feature | Screen | API |
 |---|---|---|
 | Public homepage: what GFS does, Sign in / Sign up at the top right, latest news | `#/` | `GET /news` |
-| Sign in (supervisors and admins) | `#/login` | `POST /auth/login` |
-| Request an account (supervisor or ranger), locked until approved | `#/register` | `GET /posts`, `POST /auth/account-requests` |
+| Sign in as Supervisor, Ranger, Local user or Admin. The server checks the choice (403 ROLE_MISMATCH), then each role opens its own page: `#/incidents`, `#/ranger`, `#/my-tips`, `#/admin/users` | `#/login` | `POST /auth/login` with `role` |
+| Sign up: local users start at once; supervisor or ranger requests stay locked until approved | `#/register` | `POST /auth/register`, `GET /posts`, `POST /auth/account-requests` |
+| Ranger: cases assigned to me (start, submit findings), report a threat, my reports | `#/ranger` | `GET /me/assignments`, `PATCH /assignments/{id}`, `POST /incidents`, `GET /me/reports` |
+| Local user: send a tip (area required, GPS optional), follow its progress | `#/my-tips` | `GET /sectors`, `POST /incidents`, `GET /me/reports` |
 | Admin: approve or reject requests, deactivate accounts | `#/admin/users` | `GET/PATCH/DELETE /admin/users` |
 | Admin: publish, edit and delete homepage news | `#/admin/news` | `POST/PUT/DELETE /admin/news` |
 | Report list for your post, filter by status, threat and position quality, load more | `#/incidents` | `GET /incidents` |

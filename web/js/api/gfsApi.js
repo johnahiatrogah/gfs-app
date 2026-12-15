@@ -11,7 +11,10 @@ export function createGfsApi(http) {
     http.request(`/incidents/${id(incidentId)}`, { method: 'PATCH', body, idempotent: true });
 
   return {
-    login: (email, password) => http.request('/auth/login', { method: 'POST', body: { email, password } }),
+    // role: what the person picked on the sign-in page. The server checks it against the account (403 ROLE_MISMATCH).
+    login: (email, password, role) => http.request('/auth/login', { method: 'POST', body: { email, password, role } }),
+    // Local users (the public) create their own account and are signed in at once.
+    register: (form) => http.request('/auth/register', { method: 'POST', body: form }),
 
     sectors: () => http.request('/sectors'),
 
@@ -47,6 +50,13 @@ export function createGfsApi(http) {
     possibleDuplicates: (incidentId) => http.request(`/incidents/${id(incidentId)}/possible-duplicates`),
     rangers: () => http.request('/rangers'),
     photo: (incidentId, photoId) => http.blob(`/incidents/${id(incidentId)}/photos/${id(photoId)}`),
+
+    // Ranger and local user pages.
+    myReports: () => http.request('/me/reports?limit=50'),
+    myAssignments: () => http.request('/me/assignments'),
+    createReport: (report) => http.request('/incidents', { method: 'POST', body: report, idempotent: true }),
+    updateAssignment: (assignmentId, change) =>
+      http.request(`/assignments/${id(assignmentId)}`, { method: 'PATCH', body: change, idempotent: true }),
 
     // Every case change sends the version the supervisor was looking at (409 VERSION_CONFLICT if stale).
     assign: (incidentId, rangerId, expectedVersion) =>

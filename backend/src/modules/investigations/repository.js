@@ -2,6 +2,8 @@
 function assignmentRepository(db) {
   const q = {
     findById: db.prepare('SELECT * FROM assignments WHERE id = ?'),
+    forIncident: db.prepare('SELECT * FROM assignments WHERE incident_id = ? ORDER BY created_at, rowid'),
+    activeForRanger: db.prepare('SELECT * FROM assignments WHERE ranger_id = ? AND revoked = 0 ORDER BY created_at DESC LIMIT 100'),
     insert: db.prepare(`INSERT INTO assignments (id, incident_id, ranger_id, assigned_by, status, created_at, updated_at)
       VALUES (@id, @incident_id, @ranger_id, @assigned_by, @status, @created_at, @updated_at)`),
     revoke: db.prepare('UPDATE assignments SET revoked = 1, updated_at = ? WHERE id = ?'),
@@ -9,6 +11,8 @@ function assignmentRepository(db) {
   };
   return {
     findById: (id) => q.findById.get(id),
+    forIncident: (incidentId) => q.forIncident.all(incidentId),
+    activeForRanger: (rangerId) => q.activeForRanger.all(rangerId),
     insert: (assignment) => q.insert.run(assignment),
     revoke: (id, at) => q.revoke.run(at, id),
     updateProgress: (id, status, findings, at) => q.updateProgress.run(status, findings, at, id),
