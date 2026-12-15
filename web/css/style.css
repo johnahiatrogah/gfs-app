@@ -8,6 +8,7 @@
   --muted: #5d665a;
   --red: #a3261b;
   --ok: #1d6b35;
+  --gold: #f2c14e; /* about 6:1 contrast on the dark green bar */
 }
 
 * { box-sizing: border-box; }
@@ -20,6 +21,7 @@ h3 { font-size: 1rem; margin: 1rem 0 .4rem; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem 1rem; background: var(--green); color: #fff; }
 .topbar .brand { color: #fff; text-decoration: none; display: flex; align-items: center; gap: .5rem; }
 .topbar .brand img { display: block; }
+.brand-name { color: var(--gold); letter-spacing: .04em; margin-right: .6rem; }
 #user-box { display: flex; gap: .75rem; align-items: center; }
 #user-box[hidden] { display: none; }
 main { max-width: 1050px; margin: 0 auto; padding: 1rem; }
