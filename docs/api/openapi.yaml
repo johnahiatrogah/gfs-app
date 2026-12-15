@@ -1,0 +1,171 @@
+openapi: 3.0.3
+info:
+  title: GFS App API
+  version: 1.0.0
+  description: >
+    Shared REST API for the GFS Android app (public reporters and rangers) and the web dashboard
+    (supervisors). Scope from the M1 proposal: suspected mining, suspected logging and forest fire reports.
+    Every write marked "idempotent" requires an Idempotency-Key header (client UUID).
+    Errors use { code, message }.
+servers:
+  - url: http://localhost:3000/api/v1
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    Error:
+      type: object
+      properties: { code: { type: string, example: VERSION_CONFLICT }, message: { type: string } }
+    Status: { type: string, enum: [REPORTED, ASSIGNED, IN_PROGRESS, FINDINGS_SUBMITTED, DUPLICATE, CLOSED] }
+    ThreatType: { type: string, enum: [MINING, LOGGING, FIRE] }
+    NewIncident:
+      type: object
+      description: Give coordinates, a sectorId or a landmark. Public reporters must give sectorId (routes the tip to a post).
+      required: [threatType, description, observedAt]
+      properties:
+        threatType: { $ref: '#/components/schemas/ThreatType' }
+        description: { type: string, minLength: 5, maxLength: 2000 }
+        latitude: { type: number, minimum: -90, maximum: 90, nullable: true }
+        longitude: { type: number, minimum: -180, maximum: 180, nullable: true }
+        sectorId: { type: string }
+        landmark: { type: string, maxLength: 200 }
+        observedAt: { type: string, format: date-time }
+        locationSource: { type: string, enum: [GPS, MANUAL], default: GPS }
+        locationAccuracyM: { type: number, minimum: 0 }
+    WorkflowResult:
+      type: object
+      properties:
+        assignmentId: { type: string }
+        status: { $ref: '#/components/schemas/Status' }
+        version: { type: integer }
+  responses:
+    Error400: { description: Invalid fields, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Error401: { description: Missing or expired token }
+    Error403: { description: Role cannot perform this action }
+    Error404: { description: Missing or out-of-scope record }
+    Error409: { description: Version conflict, invalid transition or reused idempotency key }
+paths:
+  /auth/login:
+    post:
+      security: []
+      summary: Sign in (ranger, supervisor or admin)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } } } }
+      responses:
+        '200':
+          description: Signed in
+          content: { application/json: { schema: { type: object, properties: { accessToken: { type: string }, expiresIn: { type: integer }, role: { type: string }, userId: { type: string }, name: { type: string } } } } }
+        '401': { $ref: '#/components/responses/Error401' }
+  /incidents:
+    post:
+      summary: Ranger report or public tip (idempotent)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NewIncident' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { type: object, properties: { incidentId: { type: string }, status: { $ref: '#/components/schemas/Status' }, version: { type: integer }, locationFlag: { type: string, enum: [OK, WEAK, MISSING] } } } } } }
+        '400': { $ref: '#/components/responses/Error400' }
+        '409': { $ref: '#/components/responses/Error409' }
+    get:
+      summary: Supervisor lists reports for their post (newest first)
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/Status' } }
+        - { name: threatType, in: query, schema: { $ref: '#/components/schemas/ThreatType' } }
+        - { name: locationFlag, in: query, schema: { type: string, enum: [OK, WEAK, MISSING] } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+      responses:
+        '200': { description: A page of report summaries with nextCursor }
+  /me/reports:
+    get:
+      summary: The caller's own reports. Public reporters see progress only (RECEIVED, UNDER_INVESTIGATION, CLOSED).
+      responses: { '200': { description: Own reports with nextCursor } }
+  /incidents/{id}/possible-duplicates:
+    get:
+      summary: Supervisor sees open reports of the same threat within 1 km (or the same sector) and 7 days
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Up to 10 candidates with distanceM } }
+  /incidents/{id}:
+    patch:
+      summary: Supervisor review (idempotent). Flag a duplicate, or close with an outcome.
+      description: >
+        DUPLICATE needs duplicateOf and is allowed from REPORTED. CLOSED needs outcome: DISMISSED from REPORTED
+        (tip rejected after human review), or CONFIRMED / NOT_CONFIRMED from FINDINGS_SUBMITTED.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [status, expectedVersion], properties: {
+          status: { type: string, enum: [DUPLICATE, CLOSED] }, duplicateOf: { type: string },
+          outcome: { type: string, enum: [CONFIRMED, NOT_CONFIRMED, DISMISSED] }, note: { type: string, maxLength: 1000 },
+          expectedVersion: { type: integer } } } } }
+      responses:
+        '200': { description: Updated }
+        '400': { $ref: '#/components/responses/Error400' }
+        '409': { $ref: '#/components/responses/Error409' }
+    get:
+      summary: Case detail with assignment, photos and history. Reporter identity of a public tip is shown to supervisors only.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: Case }
+        '404': { $ref: '#/components/responses/Error404' }
+  /incidents/{id}/photos:
+    post:
+      summary: Reporting ranger attaches a photo (idempotent, max 5 MB, JPEG/PNG/WebP)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, properties: { photo: { type: string, format: binary } } } } } }
+      responses:
+        '201': { description: Uploaded, content: { application/json: { schema: { type: object, properties: { photoId: { type: string } } } } } }
+        '413': { description: Photo too large }
+  /incidents/{id}/photos/{photoId}:
+    get:
+      summary: Download a photo (authorized against the parent incident)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { name: photoId, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Image bytes }, '404': { $ref: '#/components/responses/Error404' } }
+  /incidents/{id}/assignments:
+    post:
+      summary: Supervisor assigns or reassigns the case (idempotent)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [rangerId, expectedVersion], properties: { rangerId: { type: string }, expectedVersion: { type: integer } } } } } }
+      responses:
+        '201': { description: Assigned, content: { application/json: { schema: { $ref: '#/components/schemas/WorkflowResult' } } } }
+        '409': { $ref: '#/components/responses/Error409' }
+  /assignments/{id}:
+    patch:
+      summary: Assigned ranger starts work or submits findings (idempotent)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [status, expectedVersion], properties: { status: { type: string, enum: [IN_PROGRESS, FINDINGS_SUBMITTED] }, expectedVersion: { type: integer }, findings: { type: string }, confirmedLatitude: { type: number }, confirmedLongitude: { type: number } } } } } }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/WorkflowResult' } } } }
+        '409': { $ref: '#/components/responses/Error409' }
+  /sync:
+    get:
+      summary: Ranger pulls changes since the last applied cursor
+      parameters: [{ name: cursor, in: query, schema: { type: string } }]
+      responses:
+        '200': { description: '{ changes: [{recordType, recordId, operation UPSERT|REMOVE, version, data}], nextCursor, hasMore }' }
+  /auth/register:
+    post:
+      security: []
+      summary: Member of the public creates an account (contact is optional)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, password, name], properties: { email: { type: string }, password: { type: string, minLength: 8 }, name: { type: string }, contact: { type: string, maxLength: 100 } } } } } }
+      responses: { '201': { description: Registered and signed in } }
+  /sectors:
+    get: { summary: Fictional forest sectors and the post each belongs to, responses: { '200': { description: Sectors } } }
+  /rangers:
+    get: { summary: Supervisor lists active rangers in their post, responses: { '200': { description: Rangers } } }
+  /admin/users:
+    get: { summary: Admin lists accounts, responses: { '200': { description: Users } } }
+    post: { summary: Admin creates an account, responses: { '201': { description: Created } } }
+  /admin/users/{id}:
+    patch:
+      summary: Admin activates or deactivates an account
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Updated } }

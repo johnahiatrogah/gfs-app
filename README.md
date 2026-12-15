@@ -1,0 +1,73 @@
+# GFS App: Ghana Forest Security
+
+CPEN 421 (Mobile and Web Software Design and Architecture), Ghana Software Challenge, Group 17.
+
+Illegal mining (galamsey), illegal logging and forest fires are often seen first by people who live near a
+forest reserve or by rangers on patrol. GFS lets them **report a threat**, lets **supervisors** at a ranger
+post review and assign it, and lets **rangers** investigate and record findings, even on slow or missing
+mobile data. All data in this repository is synthetic.
+
+| Client | Users | Status |
+|---|---|---|
+| **Supervisor web dashboard** (`web/`) | Supervisors at a ranger post | Building now |
+| Android app (later) | Members of the public and rangers | Planned |
+| Shared REST API (`backend/`) | Both clients | Building now |
+
+## Architecture in one picture
+
+```
+ ┌──────────────────────┐        ┌──────────────────────┐
+ │ Supervisor dashboard │        │ Android app (later)  │
+ │ HTML + CSS + JS      │        │ Kotlin, offline-first│
+ └──────────┬───────────┘        └──────────┬───────────┘
+            │  HTTPS, JSON, /api/v1          │
+            └───────────────┬────────────────┘
+                 ┌──────────▼───────────┐
+                 │  Backend: modular    │  identity · incidents ·
+                 │  monolith (Node.js)  │  investigations · sync
+                 └──────────┬───────────┘
+                 ┌──────────▼───────────┐
+                 │ Database (SQLite now,│
+                 │ PostgreSQL later)    │
+                 └──────────────────────┘
+```
+
+Why this shape: [ADR-001](docs/adr/0001-modular-monolith.md). The full description, with C4 diagrams, is
+in [docs/architecture.md](docs/architecture.md).
+
+## Documentation
+
+Start here, in this order:
+
+1. [Getting started in VS Code](docs/getting-started.md): clone, install, run, test.
+2. [Architecture](docs/architecture.md): context, containers, modules, layers, request flow.
+3. [Design principles in this codebase](docs/design-principles.md): where each SOLID principle and
+   pattern is applied, with file links. Read this before changing code.
+4. [Architecture decisions (ADRs)](docs/adr/): why we chose what we chose.
+5. [API contract](docs/api/openapi.yaml) (OpenAPI 3) and the [API guide](docs/api/README.md).
+6. [Contributing](CONTRIBUTING.md): branches, commits, pull requests, definition of done.
+
+## Repository layout
+
+```
+backend/     REST API (Node.js + Express + SQLite), one folder per module
+web/         Supervisor dashboard (plain HTML/CSS/JS, ES modules, no build step)
+docs/        Architecture, ADRs, API contract, guides
+.github/     CI workflow and pull request template
+.vscode/     Recommended extensions and launch settings
+```
+
+## Quick start
+
+Needs Node.js 20 or newer. Full steps are in [docs/getting-started.md](docs/getting-started.md).
+
+```bash
+cd backend
+npm install
+npm test
+npm start          # API at http://localhost:3000/api/v1, dashboard at http://localhost:3000/
+```
+
+## Team
+
+Group 17. Lecturer: Gifty Osei.

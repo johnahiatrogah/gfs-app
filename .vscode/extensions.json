@@ -1,0 +1,9 @@
+{
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "editorconfig.editorconfig",
+    "bierner.markdown-mermaid",
+    "42crunch.vscode-openapi",
+    "humao.rest-client"
+  ]
+}

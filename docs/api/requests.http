@@ -1,0 +1,56 @@
+# Walk through the supervisor flow by hand (VS Code REST Client extension: click "Send Request").
+# Start the backend first: cd backend && npm start
+
+@base = http://localhost:3000/api/v1
+
+### 1. Ranger reports a suspected mining site
+# @name rangerLogin
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "kofi@gfs.test", "password": "Passw0rd!" }
+
+###
+# @name newIncident
+POST {{base}}/incidents
+Authorization: Bearer {{rangerLogin.response.body.accessToken}}
+Content-Type: application/json
+Idempotency-Key: 6f1f6c0e-0000-4000-8000-{{$timestamp}}
+
+{ "threatType": "MINING", "description": "Fresh pits and a water pump near the stream",
+  "latitude": 6.193, "longitude": -0.571, "locationAccuracyM": 12, "observedAt": "2026-12-14T09:00:00Z" }
+
+### 2. Supervisor signs in
+# @name login
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "supervisor.atewa@gfs.test", "password": "Passw0rd!" }
+
+### 3. List reports at the supervisor's post
+GET {{base}}/incidents?limit=20
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### 4. Open the case
+GET {{base}}/incidents/{{newIncident.response.body.incidentId}}
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### 5. Rangers who can be assigned
+GET {{base}}/rangers
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### 6. Assign Ama (expectedVersion is the version you loaded)
+POST {{base}}/incidents/{{newIncident.response.body.incidentId}}/assignments
+Authorization: Bearer {{login.response.body.accessToken}}
+Content-Type: application/json
+Idempotency-Key: 9a2b7c1d-0000-4000-8000-{{$timestamp}}
+
+{ "rangerId": "usr_rng_ama", "expectedVersion": 1 }
+
+### 7. Send the same assignment again with an old version: 409 VERSION_CONFLICT
+POST {{base}}/incidents/{{newIncident.response.body.incidentId}}/assignments
+Authorization: Bearer {{login.response.body.accessToken}}
+Content-Type: application/json
+Idempotency-Key: 1c3d5e7f-0000-4000-8000-{{$timestamp}}
+
+{ "rangerId": "usr_rng_ama", "expectedVersion": 1 }
