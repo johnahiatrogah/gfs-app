@@ -1,0 +1,34 @@
+# Web: supervisor dashboard
+
+Plain HTML, CSS and JavaScript modules, no framework and no build step
+([ADR-0003](../docs/adr/0003-web-dashboard-plain-js.md)). The backend serves this folder, so run it with
+`cd ../backend && npm start` and open <http://localhost:3000/>.
+
+## Features
+
+| Feature | Screen | API |
+|---|---|---|
+| Sign in (supervisors only) | `#/login` | `POST /auth/login` |
+| Report list for your post, filter by status, threat and position quality, load more | `#/incidents` | `GET /incidents` |
+| Case details, map link, reporter (public tips), history | `#/incidents/{id}` | `GET /incidents/{id}` |
+| Photos, loaded only when asked (saves data) | case page | `GET /incidents/{id}/photos/{photoId}` |
+| Possible duplicates and "mark as duplicate" | case page (Reported) | `GET .../possible-duplicates`, `PATCH /incidents/{id}` |
+| Assign or reassign a ranger | case page (Reported, Assigned) | `GET /rangers`, `POST /incidents/{id}/assignments` |
+| Dismiss a false tip with a reason | case page (Reported) | `PATCH /incidents/{id}` |
+| Record the outcome after findings | case page (Findings submitted) | `PATCH /incidents/{id}` |
+
+If another supervisor changes a case while you are looking at it, your action is refused with
+`409 VERSION_CONFLICT`; the page reloads the case and tells you.
+
+How the code is organised and why: [docs/design-principles.md](../docs/design-principles.md#web-dashboard).
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm install` | Installs esbuild (used only by the build) |
+| `npm test` | Unit tests with Node's built-in runner and fakes, no browser needed |
+| `npm run build` | Bundles the modules into `dist/` for production (Q1: one script file instead of 14) |
+
+![Report list](../docs/images/dashboard-list.png)
+![Case page](../docs/images/dashboard-case.png)
