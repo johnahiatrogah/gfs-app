@@ -22,6 +22,13 @@ function newsService({ news }) {
       };
     },
 
+    // One article, for a shareable link to it.
+    get(id) {
+      const article = news.findById(id);
+      if (!article) throw notFound('News article not found.');
+      return toArticle(article);
+    },
+
     create(admin, body) {
       const ts = now();
       const article = { id: newId('nws'), ...validate(body), published_at: ts, created_by: admin.id, updated_at: ts };

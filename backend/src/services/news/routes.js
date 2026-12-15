@@ -11,6 +11,11 @@ function newsRoutes({ news }) {
     res.json(news.latest(req.query));
   });
 
+  r.get('/news/:id', (req, res) => {
+    res.set('Cache-Control', 'public, no-cache');
+    res.json(news.get(req.params.id));
+  });
+
   const admin = [authenticate, requireRole('ADMIN')];
   r.post('/admin/news', ...admin, (req, res) => res.status(201).json(news.create(req.user, req.body)));
   r.put('/admin/news/:id', ...admin, (req, res) => res.json(news.update(req.params.id, req.body)));

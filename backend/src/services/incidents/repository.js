@@ -46,6 +46,8 @@ function incidentRepository(db) {
     photos: db.prepare(`SELECT id, mime_type AS mimeType, size_bytes AS sizeBytes, created_at AS createdAt
       FROM photos WHERE incident_id = ? ORDER BY created_at`),
     findPhoto: db.prepare('SELECT * FROM photos WHERE incident_id = ? AND id = ?'),
+    countsForPost: db.prepare(`SELECT status, threat_type, location_flag, COUNT(*) AS n FROM incidents
+      WHERE post_id = ? GROUP BY status, threat_type, location_flag`),
     findOperation: db.prepare('SELECT result FROM applied_operations WHERE operation_id = ?'),
     saveOperation: db.prepare('INSERT INTO applied_operations (operation_id, incident_id, result, at) VALUES (?, ?, ?, ?)'),
   };
@@ -75,6 +77,7 @@ function incidentRepository(db) {
     insertPhoto: (photo) => q.insertPhoto.run(photo),
     photos: (incidentId) => q.photos.all(incidentId),
     findPhoto: (incidentId, photoId) => q.findPhoto.get(incidentId, photoId),
+    countsForPost: (postId) => q.countsForPost.all(postId),
 
     // The case's current assignment, from the copy on the incident row, in the shape access.js expects.
     activeAssignment(incidentOrId) {

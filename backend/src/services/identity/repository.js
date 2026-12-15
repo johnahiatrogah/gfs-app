@@ -10,6 +10,8 @@ function identityRepository(db) {
       FROM users u LEFT JOIN posts p ON p.id = u.post_id ORDER BY u.pending DESC, u.created_at`),
     // Approving or reactivating clears the pending flag; deactivating keeps the account for the history.
     setActive: db.prepare('UPDATE users SET active = ?, pending = 0 WHERE id = ?'),
+    updateProfile: db.prepare('UPDATE users SET name = @name, contact = @contact WHERE id = @id'),
+    setPassword: db.prepare('UPDATE users SET password_hash = ? WHERE id = ?'),
     remove: db.prepare('DELETE FROM users WHERE id = ? AND pending = 1'),
     posts: db.prepare('SELECT id, name FROM posts ORDER BY name'),
     postExists: db.prepare('SELECT 1 FROM posts WHERE id = ?'),
@@ -24,6 +26,8 @@ function identityRepository(db) {
     insert: (u) => q.insert.run({ contact: null, active: 1, pending: 0, ...u }),
     list: () => q.list.all().map((u) => ({ ...u, active: !!u.active, pending: !!u.pending })),
     setActive: (id, active) => q.setActive.run(active ? 1 : 0, id),
+    updateProfile: (id, { name, contact }) => q.updateProfile.run({ id, name, contact }),
+    setPassword: (id, hash) => q.setPassword.run(hash, id),
     // Only a pending request can be deleted; real accounts are deactivated so case history keeps its names.
     removePending: (id) => q.remove.run(id).changes === 1,
     posts: () => q.posts.all(),

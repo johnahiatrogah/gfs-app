@@ -4,7 +4,7 @@ const { encodeCursor, decodeCursor, pageSize } = require('../../lib/cursor');
 const { canViewCase, canSeeReporterIdentity, PUBLIC_STATUS } = require('./access');
 const { validateReport } = require('./validation');
 const { duplicateWindow, rankDuplicates } = require('./duplicates');
-const { toSummary, toCaseView } = require('./views');
+const { toSummary, toCaseView, toHistory } = require('./views');
 const { TRANSITIONS, OUTCOMES_FROM, canTransition } = require('./workflow');
 
 const ALLOWED_PHOTO_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
@@ -139,6 +139,44 @@ function incidentService({ incidents, identity, feed, photos, transactions }) {
       const showReporter = canSeeReporterIdentity(user) || incident.reporter_id === user.id;
       const reporter = showReporter ? await identity.user(incident.reporter_id) : null;
       return toCaseView(user, incident, assignment, incidents.history(id), incidents.photos(id), reporter);
+    },
+
+    // Counts for the supervisor's post: how many cases in each status, threat and position quality.
+    stats(user) {
+      const out = { total: 0, byStatus: {}, byThreat: {}, byLocationFlag: {} };
+      const add = (table, key, n) => { table[key] = (table[key] || 0) + n; };
+      for (const row of incidents.countsForPost(user.postId)) {
+        out.total += row.n;
+        add(out.byStatus, row.status, row.n);
+        add(out.byThreat, row.threat_type, row.n);
+        add(out.byLocationFlag, row.location_flag, row.n);
+      }
+      return out;
+    },
+
+    // The case's history alone (smaller than the whole case on 3G), with the same privacy rule.
+    history(user, id) {
+      const { incident } = loadCaseFor(user, id);
+      return { items: toHistory(user, incident, incidents.history(id)) };
+    },
+
+    // The list of photos on a case (ids and sizes, no bytes), so a client can choose which to download.
+    photoList(user, id) {
+      loadCaseFor(user, id);
+      return { items: incidents.photos(id) };
+    },
+
+    // One of my own reports. Members of the public see progress only, as in /me/reports (M1 slide 10).
+    ownReport(user, id) {
+      const i = incidents.findById(id);
+      if (!i || i.reporter_id !== user.id) throw notFound('Report not found.');
+      const isPublic = user.role === 'PUBLIC';
+      return {
+        id: i.id, threatType: i.threat_type, description: i.description, observedAt: i.observed_at, createdAt: i.created_at,
+        status: isPublic ? PUBLIC_STATUS[i.status] : i.status, locationFlag: i.location_flag, sectorId: i.sector_id,
+        landmark: i.landmark, photoCount: incidents.photos(id).length,
+        ...(isPublic ? {} : { version: i.version, outcome: i.outcome }),
+      };
     },
 
     possibleDuplicates(user, id) {

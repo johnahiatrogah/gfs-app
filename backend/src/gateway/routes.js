@@ -8,21 +8,22 @@
  */
 const ROUTES = [
   // Investigations: assignments, supervisor review, ranger progress
-  ['POST', /^\/incidents\/[^/]+\/assignments$/, 'investigations'],
+  ['*', /^\/incidents\/[^/]+\/assignments$/, 'investigations'],
   ['PATCH', /^\/incidents\/[^/]+$/, 'investigations'],
   ['*', /^\/assignments(\/|$)/, 'investigations'],
   ['*', /^\/rangers$/, 'investigations'],
   ['*', /^\/me\/assignments$/, 'investigations'],
   // Incidents: reports, case detail, duplicates, photos
   ['*', /^\/incidents(\/|$)/, 'incidents'],
-  ['*', /^\/me\/reports$/, 'incidents'],
+  ['*', /^\/me\/reports(\/|$)/, 'incidents'],
   // Sync: the rangers' change feed
   ['*', /^\/sync$/, 'sync'],
   // News: public homepage, admin editing
-  ['*', /^\/news$/, 'news'],
+  ['*', /^\/news(\/|$)/, 'news'],
   ['*', /^\/admin\/news(\/|$)/, 'news'],
   // Identity: sign-in, sign-up, accounts, posts and sectors
   ['*', /^\/auth\//, 'identity'],
+  ['*', /^\/me(\/password)?$/, 'identity'],
   ['*', /^\/admin\/users(\/|$)/, 'identity'],
   ['*', /^\/(sectors|posts)$/, 'identity'],
 ];

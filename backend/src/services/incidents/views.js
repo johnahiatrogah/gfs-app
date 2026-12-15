@@ -11,6 +11,14 @@ function toSummary(r) {
   };
 }
 
+// Rangers never learn who a public reporter is, not even from the history (Q5).
+function toHistory(user, incident, history) {
+  const showReporter = canSeeReporterIdentity(user) || incident.reporter_id === user.id;
+  return history
+    .map((h) => (!showReporter && h.actorRole === 'PUBLIC' ? { ...h, actor: 'Member of the public' } : h))
+    .map(({ actorRole, ...h }) => h);
+}
+
 function toCaseView(user, i, assignment, history, photos, reporter) {
   const showReporter = canSeeReporterIdentity(user) || i.reporter_id === user.id;
   return {
@@ -29,11 +37,8 @@ function toCaseView(user, i, assignment, history, photos, reporter) {
         status: assignment.status, findings: assignment.findings }
       : null,
     photos,
-    // Rangers never learn who a public reporter is, not even from the history (Q5).
-    history: history
-      .map((h) => (!showReporter && h.actorRole === 'PUBLIC' ? { ...h, actor: 'Member of the public' } : h))
-      .map(({ actorRole, ...h }) => h),
+    history: toHistory(user, i, history),
   };
 }
 
-module.exports = { toSummary, toCaseView };
+module.exports = { toSummary, toCaseView, toHistory };

@@ -166,6 +166,30 @@ function investigationService({ assignments, incidentsApi, identity, feed, trans
     rangersForPost: (postId) => identity.rangersAtPost(postId),
 
     /**
+     * One assignment. The assigned ranger may read their current one; a supervisor may read any
+     * assignment on a case at their post (including replaced ones). Everything else looks missing (Q5).
+     */
+    async get(user, assignmentId) {
+      const a = assignments.findById(assignmentId);
+      if (!a) throw notFound('Assignment not found.');
+      if (user.role === 'RANGER') {
+        if (a.revoked || a.ranger_id !== user.id) throw notFound('Assignment not found.');
+      } else {
+        await supervisorCase(user, a.incident_id);
+      }
+      return toAssignment(a);
+    },
+
+    // Every assignment a case has had, oldest first: who was sent, and who replaced whom.
+    async forIncident(supervisor, incidentId) {
+      await supervisorCase(supervisor, incidentId);
+      const rows = assignments.forIncident(incidentId);
+      const names = new Map(await Promise.all([...new Set(rows.map((a) => a.ranger_id))]
+        .map(async (id) => [id, (await identity.user(id))?.name ?? null])));
+      return { items: rows.map((a) => ({ ...toAssignment(a), rangerName: names.get(a.ranger_id) })) };
+    },
+
+    /**
      * The ranger's current assignments, newest first, each with a short summary of its case, for the
      * ranger's web page. One batch call to the incidents service, which also re-checks access (Q5).
      */
@@ -190,5 +214,11 @@ function investigationService({ assignments, incidentsApi, identity, feed, trans
     lookup: (ids) => ids.map((id) => assignments.findById(id)).filter(Boolean),
   };
 }
+
+// Database row -> API shape.
+const toAssignment = (a) => ({
+  id: a.id, incidentId: a.incident_id, rangerId: a.ranger_id, assignedBy: a.assigned_by, status: a.status,
+  findings: a.findings, current: !a.revoked, assignedAt: a.created_at, updatedAt: a.updated_at,
+});
 
 module.exports = { investigationService, ACTION_FOR_STATUS };

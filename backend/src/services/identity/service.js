@@ -77,6 +77,62 @@ function identityService({ users, hasher, tokens }) {
     },
 
     listUsers: () => users.list(),
+
+    // One account, as the admin's account list shows it (no password hash).
+    getUser(id) {
+      const account = users.list().find((u) => u.id === id);
+      if (!account) throw notFound('User not found.');
+      return account;
+    },
+
+    // The signed-in person's own profile. Contact is shown only to its owner (Act 843).
+    profile(userId) {
+      const u = users.findById(userId);
+      if (!u) throw notFound('User not found.');
+      const post = u.post_id ? users.posts().find((p) => p.id === u.post_id) : null;
+      return { id: u.id, email: u.email, name: u.name, role: u.role, postId: u.post_id, postName: post ? post.name : null,
+        contact: u.contact, createdAt: u.created_at };
+    },
+
+    /**
+     * Change my own name, and for a local user their optional contact. Role, post and email are not
+     * self-service: an admin decides those, so nobody can move themselves to another post (Q5).
+     * Safe to repeat: the same body gives the same result (PATCH is idempotent here).
+     */
+    updateProfile(userId, body) {
+      const u = users.findById(userId);
+      if (!u) throw notFound('User not found.');
+      const allowed = ['name', 'contact'];
+      const unknown = Object.keys(body).filter((k) => !allowed.includes(k));
+      if (unknown.length) throw badRequest(`Only name and contact can be changed here (not ${unknown.join(', ')}).`);
+      const name = body.name === undefined ? u.name : body.name;
+      if (typeof name !== 'string' || !name.trim() || name.trim().length > 100) throw badRequest('name must be 1 to 100 characters.');
+      let contact = u.contact;
+      if (body.contact !== undefined) {
+        if (u.role !== 'PUBLIC') throw badRequest('Only local users have a contact on their profile.');
+        if (body.contact !== null && (typeof body.contact !== 'string' || body.contact.length > 100)) {
+          throw badRequest('contact must be at most 100 characters, or null to remove it.');
+        }
+        contact = body.contact ? body.contact.trim() : null;
+      }
+      users.updateProfile(userId, { name: name.trim(), contact });
+      return this.profile(userId);
+    },
+
+    /**
+     * Change my own password. Needs the current one. A retry after the change already happened (the
+     * phone lost the answer) succeeds too, because the new password is then already the current one.
+     */
+    changePassword(userId, { currentPassword, newPassword } = {}) {
+      const u = users.findById(userId);
+      if (!u) throw notFound('User not found.');
+      if (typeof newPassword !== 'string' || newPassword.length < 8) throw badRequest('newPassword must be at least 8 characters.');
+      if (typeof currentPassword !== 'string') throw badRequest('currentPassword is required.');
+      if (hasher.verify(newPassword, u.password_hash)) return { changed: true };
+      if (!hasher.verify(currentPassword, u.password_hash)) throw forbidden('The current password is not correct.', 'WRONG_PASSWORD');
+      users.setPassword(userId, hasher.hash(newPassword));
+      return { changed: true };
+    },
     sectors: () => users.sectors(),
     posts: () => users.posts(),
 

@@ -15,8 +15,14 @@ function identityRoutes({ identity }) {
   r.get('/posts', (_req, res) => res.json({ items: identity.posts() }));
   r.post('/auth/account-requests', (req, res) => res.status(201).json(identity.requestAccount(req.body)));
 
+  // My own account, for every signed-in role.
+  r.get('/me', authenticate, (req, res) => res.json(identity.profile(req.user.id)));
+  r.patch('/me', authenticate, (req, res) => res.json(identity.updateProfile(req.user.id, req.body)));
+  r.put('/me/password', authenticate, (req, res) => res.json(identity.changePassword(req.user.id, req.body)));
+
   const admin = [authenticate, requireRole('ADMIN')];
   r.get('/admin/users', ...admin, (_req, res) => res.json({ items: identity.listUsers() }));
+  r.get('/admin/users/:id', ...admin, (req, res) => res.json(identity.getUser(req.params.id)));
   r.post('/admin/users', ...admin, (req, res) => res.status(201).json(identity.createUser(req.body)));
   r.patch('/admin/users/:id', ...admin, (req, res) => res.json(identity.setActive(req.params.id, req.body.active)));
   r.delete('/admin/users/:id', ...admin, (req, res) => res.json(identity.rejectRequest(req.params.id)));

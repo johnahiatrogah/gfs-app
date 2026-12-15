@@ -9,6 +9,10 @@ function investigationRoutes({ investigations, idempotent }) {
 
   r.post('/incidents/:id/assignments', ...supervisor, idempotent('ASSIGN'), async (req, res) =>
     res.status(201).json(await investigations.assign(req.user, req.params.id, req.body, req.idempotencyKey)));
+  r.get('/incidents/:id/assignments', ...supervisor, async (req, res) =>
+    res.json(await investigations.forIncident(req.user, req.params.id)));
+  r.get('/assignments/:id', authenticate, requireRole('RANGER', 'SUPERVISOR'), async (req, res) =>
+    res.json(await investigations.get(req.user, req.params.id)));
   r.patch('/incidents/:id', ...supervisor, idempotent('REVIEW'), async (req, res) =>
     res.json(await investigations.review(req.user, req.params.id, req.body, req.idempotencyKey)));
   // The ranger's web page: what am I assigned to?
