@@ -27,12 +27,23 @@
   <link rel="modulepreload" href="js/views/caseView.js">
   <link rel="modulepreload" href="js/views/registerView.js">
   <link rel="modulepreload" href="js/views/adminUsersView.js">
+  <link rel="modulepreload" href="js/views/newsTemplates.js">
+  <link rel="modulepreload" href="js/views/homeView.js">
+  <link rel="modulepreload" href="js/views/adminNewsView.js">
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
   <header class="topbar">
     <a href="#/" class="brand"><img src="img/logo.svg" alt="" width="32" height="32"><span><strong class="brand-name">GFS</strong><span class="brand-title">Supervisor Dashboard</span></span></a>
-    <div id="user-box" hidden>
+    <nav id="guest-nav" class="top-nav" aria-label="Account">
+      <a href="#/login">Sign in</a>
+      <a href="#/register" class="pill">Sign up</a>
+    </nav>
+    <div id="user-box" class="top-nav" hidden>
+      <nav id="admin-nav" class="top-nav" aria-label="Admin" hidden>
+        <a href="#/admin/users">Accounts</a>
+        <a href="#/admin/news">News</a>
+      </nav>
       <span id="user-name"></span>
       <button type="button" id="logout" class="on-dark">Sign out</button>
     </div>

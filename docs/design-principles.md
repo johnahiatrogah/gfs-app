@@ -120,12 +120,15 @@ web/js/
   views/caseView.js       case page behaviour (loading, clicks, API calls)
   views/registerView.js   staff sign-up (account request)
   views/adminUsersView.js admin: approve requests, deactivate accounts
+  views/homeView.js       public homepage with latest news
+  views/newsTemplates.js  news card markup (pure), shared by homepage and admin
+  views/adminNewsView.js  admin: publish, edit, delete news
 ```
 
 | Principle | Where |
 |---|---|
 | S | Transport ([`httpClient.js`](../web/js/api/httpClient.js)) is separate from endpoints ([`gfsApi.js`](../web/js/api/gfsApi.js)). Case markup ([`caseTemplates.js`](../web/js/views/caseTemplates.js)) is separate from case behaviour ([`caseView.js`](../web/js/views/caseView.js)). |
-| O | A new screen is a new entry in the `routes` list in [`main.js`](../web/js/main.js), including who may see it (`roles`); [`router.js`](../web/js/app/router.js) does not change. The sign-up and admin screens were added this way. |
+| O | A new screen is a new entry in the `routes` list in [`main.js`](../web/js/main.js), including who may see it (`roles`); [`router.js`](../web/js/app/router.js) does not change. The sign-up, admin, homepage and news screens were added this way. |
 | L | Tests replace `fetch`, `sessionStorage` and the HTTP client with fakes ([`web/test/`](../web/test/)). |
 | I | `gfsApi` needs only `{ request, blob }`; views get only `api`, `sectors` and (for the list) `router.go`. |
 | D | Views never call `fetch` or read `sessionStorage`; [`main.js`](../web/js/main.js) injects them. |

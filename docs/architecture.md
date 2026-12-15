@@ -64,6 +64,7 @@ flowchart LR
     incidents["incidents<br/>reports, location flags,<br/>duplicates, photos"]
     investigations["investigations<br/>assign, review, findings,<br/>status workflow"]
     sync["sync<br/>change feed for<br/>offline rangers"]
+    news["news<br/>public homepage<br/>articles"]
     shared["shared<br/>errors, auth, idempotency,<br/>transactions"]
   end
   investigations --> incidents
@@ -73,6 +74,7 @@ flowchart LR
   incidents --> shared
   investigations --> shared
   sync --> shared
+  news --> shared
 ```
 
 Rules between modules:

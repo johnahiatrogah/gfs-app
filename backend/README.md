@@ -15,6 +15,7 @@ src/
     incidents/      reports, validation, location flags, duplicates, photos, access policy
     investigations/ assignments, supervisor review, ranger progress, status workflow
     sync/           change feed for the Android app
+    news/           public homepage news, written by admins
 test/
   unit/             business rules with in-memory fakes (no database)
   api/              HTTP tests through the whole stack, plus quality evidence (Q3, Q5, data budget)
@@ -51,7 +52,7 @@ scripts/
 
 | Req | Target | Latest result | Produced by |
 |---|---|---|---|
-| Q1 | 20 summaries < 10 s on 3G in ≥ 19/20 | 20/20, median 6.3 s, 12 KB (bundled dashboard, 2026-12-15) | `npm run measure-q1` against `NODE_ENV=production` |
+| Q1 | 20 summaries < 10 s on 3G in ≥ 19/20 | 20/20, median 6.4 s, 17 KB (bundled dashboard with homepage, 2026-12-15) | `npm run measure-q1` against `NODE_ENV=production` |
 | Data | 20 summaries ≤ 100 KB | ≈ 8 KB | `test/api/quality.test.js` |
 | Q3 | 100 queued updates, no duplicates or loss | 100/100, every request sent twice | `test/api/quality.test.js` |
 | Q5 | 20 unauthorised attempts blocked | 20/20 | `test/api/quality.test.js` |
