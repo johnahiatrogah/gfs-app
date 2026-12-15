@@ -23,7 +23,8 @@ function errorHandler(err, req, res, _next) {
   if (err && err.type === 'entity.parse.failed') {
     return res.status(400).json({ code: 'MALFORMED_JSON', message: 'Request body is not valid JSON.' });
   }
-  if (err && err.code === 'SQLITE_BUSY') {
+  // SQLite error code 5 (SQLITE_BUSY): another write held the database for too long.
+  if (err && err.code === 'ERR_SQLITE_ERROR' && err.errcode === 5) {
     return res.status(503).json({ code: 'TEMPORARILY_UNAVAILABLE', message: 'Try again shortly.' });
   }
   console.error(err);

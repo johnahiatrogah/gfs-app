@@ -10,8 +10,11 @@ This guide takes you from nothing to a running dashboard. It takes about 10 minu
 | [Node.js 22 or newer (LTS)](https://nodejs.org/) | Runs the backend and the tests | `node --version` |
 | [VS Code](https://code.visualstudio.com/) | Editor | |
 
-Windows users: when the Node.js installer asks about "Tools for Native Modules", tick it. The database
-library compiles a small native part if no prebuilt one matches your machine.
+No C++ build tools are needed: the database is Node's built-in SQLite (`node:sqlite`), so
+`npm install` downloads plain JavaScript only. Any Node.js 22 or 24 works; the latest LTS is best.
+
+Every command in this guide works the same in PowerShell (Windows), Terminal (Mac) and bash (Linux).
+Type them one line at a time.
 
 ## 2. Clone the repository into VS Code
 
@@ -32,7 +35,7 @@ code .
 
 ## 3. Install and test
 
-Open the terminal in VS Code (`` Ctrl+` ``) and run:
+Open the terminal in VS Code (`` Ctrl+` ``). It opens in the `gfs-app` folder. Run:
 
 ```bash
 cd backend
@@ -77,13 +80,25 @@ attached, so breakpoints in `backend/src` work.
 
 ### Production mode (what Q1 is measured on)
 
+First bundle the dashboard into `web/dist`:
+
 ```bash
-cd web && npm install && npm run build      # bundles the dashboard into web/dist
+cd web
+npm install
+npm run build
 cd ../backend
-NODE_ENV=production JWT_SECRET=change-me npm start
 ```
 
-PowerShell: `$env:NODE_ENV="production"; $env:JWT_SECRET="change-me"; npm start`.
+Then start the server with two settings. In PowerShell:
+
+```powershell
+$env:NODE_ENV = "production"
+$env:JWT_SECRET = "change-me"
+npm start
+```
+
+On Mac or Linux: `NODE_ENV=production JWT_SECRET=change-me npm start`. Close the terminal (or run
+`Remove-Item Env:NODE_ENV` in PowerShell) to go back to development mode.
 
 ## 5. Try the API by hand
 
@@ -93,11 +108,12 @@ the REST Client extension). It walks through sign in, list, assign and close.
 ## 6. Daily workflow
 
 ```bash
-git checkout main && git pull           # get the latest
+git checkout main                       # start from the latest main
+git pull
 git checkout -b feat/short-description  # one branch per change
-# ...edit, then:
-npm test                                # in backend/ and web/
-git add -A && git commit -m "feat(web): short description"
+# ...edit, then run npm test in backend/ and web/
+git add -A
+git commit -m "feat(web): short description"
 git push -u origin feat/short-description
 ```
 
@@ -107,7 +123,9 @@ Then open a pull request on GitHub. The rules are in [CONTRIBUTING.md](../CONTRI
 
 | Problem | Fix |
 |---|---|
-| `npm install` fails on `better-sqlite3` | Install Node.js 22 or 24 (LTS). The database library needs 22 or newer. On Windows rerun the installer with "Tools for Native Modules" ticked. |
-| `EADDRINUSE: address already in use :::3000` | Another server is running. Stop it, or run `PORT=3001 npm start` (PowerShell: `$env:PORT=3001; npm start`). |
+| `npm install` shows `gyp ERR!` | You are on an old branch that still used `better-sqlite3`. Run `git pull`, delete the `backend/node_modules` folder, and run `npm install` again. |
+| `No such built-in module: node:sqlite` | Your Node.js is older than 22.5. Install the current LTS from nodejs.org. |
+| `npm start` fails in PowerShell with "running scripts is disabled" | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then try again. |
+| `EADDRINUSE: address already in use :::3000` | Another server is running. Stop it (`Ctrl+C` in its terminal), or use another port: in PowerShell `$env:PORT = "3001"` then `npm start`. |
 | Signed in but list says "Your session expired" | The token lasts 1 hour. Sign in again. |
-| Want a clean database | Stop the server and delete `backend/data/`. It is recreated on the next start. |
+| Want a clean database | Stop the server and delete the `backend/data` folder. It is recreated on the next start. |
