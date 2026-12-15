@@ -103,6 +103,8 @@ the new adapter, nothing else ([ADR-0004](adr/0004-layers-and-dependency-injecti
 The dashboard follows the same ideas without a framework ([ADR-0003](adr/0003-web-dashboard-plain-js.md)).
 
 ```
+web/
+  sw.js                   service worker: offline copies, network first (ADR-0007)
 web/js/
   main.js                 composition root: creates everything and connects it
   api/httpClient.js       transport: URLs, headers, tokens, idempotency keys, errors
@@ -110,6 +112,7 @@ web/js/
   app/session.js          who is signed in (sessionStorage)
   app/router.js           which screen to show for the URL (#/incidents/inc_1)
   app/sectorDirectory.js  sector names, loaded once
+  app/connectivity.js     offline banner ("showing information saved at …")
   domain/caseRules.js     which actions to offer for a case status
   ui/html.js              safe HTML templates (escapes everything)
   ui/format.js            labels, dates, coordinates (pure functions)
@@ -129,6 +132,7 @@ web/js/
 |---|---|
 | S | Transport ([`httpClient.js`](../web/js/api/httpClient.js)) is separate from endpoints ([`gfsApi.js`](../web/js/api/gfsApi.js)). Case markup ([`caseTemplates.js`](../web/js/views/caseTemplates.js)) is separate from case behaviour ([`caseView.js`](../web/js/views/caseView.js)). |
 | O | A new screen is a new entry in the `routes` list in [`main.js`](../web/js/main.js), including who may see it (`roles`); [`router.js`](../web/js/app/router.js) does not change. The sign-up, admin, homepage and news screens were added this way. |
+| S | The service worker only decides *where an answer comes from*; views don't know whether they got live or saved data. The banner is its own module. |
 | L | Tests replace `fetch`, `sessionStorage` and the HTTP client with fakes ([`web/test/`](../web/test/)). |
 | I | `gfsApi` needs only `{ request, blob }`; views get only `api`, `sectors` and (for the list) `router.go`. |
 | D | Views never call `fetch` or read `sessionStorage`; [`main.js`](../web/js/main.js) injects them. |

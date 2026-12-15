@@ -25,6 +25,7 @@ const result = await build({
   metafile: true,
 });
 await copyFile(path.join(root, 'css', 'style.css'), path.join(dist, 'style.css'));
+await copyFile(path.join(root, 'sw.js'), path.join(dist, 'sw.js'));
 await mkdir(path.join(dist, 'img'), { recursive: true });
 await copyFile(path.join(root, 'img', 'logo.svg'), path.join(dist, 'img', 'logo.svg'));
 

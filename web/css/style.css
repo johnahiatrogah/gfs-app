@@ -113,3 +113,5 @@ textarea { font: inherit; padding: .45rem .6rem; border: 1px solid var(--line); 
 .admin-news { list-style: none; padding: 0; display: grid; gap: .75rem; }
 .admin-news .row-actions { margin-top: .4rem; }
 @media (max-width: 680px) { .hero { flex-direction: column; text-align: center; } .hero-actions { justify-content: center; } }
+.offline-banner { margin: 0; padding: .55rem 1rem; background: #fdf1d2; color: #5c4400; border-bottom: 1px solid #ecd28f; text-align: center; font-weight: 600; }
+.offline-banner[hidden] { display: none; }
