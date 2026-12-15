@@ -18,6 +18,9 @@ const { investigationService } = require('./modules/investigations/service');
 const { investigationRoutes } = require('./modules/investigations/routes');
 const { syncService } = require('./modules/sync/service');
 const { syncRoutes } = require('./modules/sync/routes');
+const { newsRepository } = require('./modules/news/repository');
+const { newsService } = require('./modules/news/service');
+const { newsRoutes } = require('./modules/news/routes');
 
 
 /**
@@ -35,6 +38,7 @@ function createApp(db, config) {
   const incidents = incidentRepository(db);
   const assignments = assignmentRepository(db);
   const feed = changeFeed(db);
+  const newsArticles = newsRepository(db);
   const transactions = sqliteTransactions(db);
   const hasher = bcryptPasswordHasher();
   const tokens = jwtTokenIssuer(config.jwtSecret, config.tokenTtlSeconds);
@@ -46,6 +50,7 @@ function createApp(db, config) {
     incidents: incidentService({ incidents, feed, photos, transactions }),
     investigations: investigationService({ incidents, assignments, users, feed, transactions }),
     sync: syncService({ incidents, assignments, feed }),
+    news: newsService({ news: newsArticles }),
   };
 
   // 3. HTTP
@@ -68,6 +73,7 @@ function createApp(db, config) {
   api.use(incidentRoutes(http));
   api.use(investigationRoutes(http));
   api.use(syncRoutes(http));
+  api.use(newsRoutes(http));
   api.use((_req, _res, next) => next(notFound('No such endpoint.')));
   app.use('/api/v1', api);
 

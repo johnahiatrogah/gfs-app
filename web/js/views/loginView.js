@@ -20,6 +20,7 @@ export function createLoginView({ root, api, session, onSignedIn }) {
         <button type="submit">Sign in</button>
         ${message(error, 'error')}
         <p class="muted">New supervisor or ranger? <a href="#/register">Request an account</a></p>
+        <p class="muted"><a href="#/">← Back to the homepage</a></p>
       </form>`);
     root.querySelector('#login-form').addEventListener('submit', submit);
     root.querySelector('input[name=email]').focus();

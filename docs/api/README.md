@@ -35,6 +35,8 @@ Base URL: `http://localhost:3000/api/v1` during development.
 |---|---|
 | Sign in | `POST /auth/login` (pending accounts get `403 ACCOUNT_PENDING`) |
 | Request an account (no sign-in) | `GET /posts`, then `POST /auth/account-requests` `{ name, email, password, role, postId }` |
+| Homepage news (no sign-in) | `GET /news?limit=6&cursor=` |
+| Admin: publish, edit, delete news | `POST /admin/news`, `PUT /admin/news/{id}`, `DELETE /admin/news/{id}` |
 | Admin: list, approve, deactivate, reject | `GET /admin/users`, `PATCH /admin/users/{id}` `{ active }`, `DELETE /admin/users/{id}` |
 | Sector names | `GET /sectors` |
 | Report list with filters | `GET /incidents?status=&threatType=&locationFlag=&cursor=` |
