@@ -32,6 +32,7 @@ How the code is organised and why: [docs/design-principles.md](../docs/design-pr
 | `npm test` | Unit tests with Node's built-in runner and fakes, no browser needed |
 | `npm run build` | Bundles the modules into `dist/` for production (Q1: one script file instead of 14) |
 
+![Sign in](../docs/images/sign-in.png)
 ![Report list](../docs/images/dashboard-list.png)
 ![Case page](../docs/images/dashboard-case.png)
 ![Request an account](../docs/images/register.png)

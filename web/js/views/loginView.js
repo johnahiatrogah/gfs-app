@@ -12,6 +12,7 @@ export function createLoginView({ root, api, session, onSignedIn }) {
     // Shown when sign-in fails or the session ran out.
     mount(root, html`
       <form id="login-form" class="card narrow" novalidate>
+        <img src="img/logo.svg" alt="GFS logo: a tree on green grass" width="72" height="72" class="card-logo">
         <h1>Sign in</h1>
         <p class="muted">GFS supervisor dashboard</p>
         <label>Email <input name="email" type="email" required autocomplete="username"></label>
