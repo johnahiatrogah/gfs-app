@@ -1,6 +1,6 @@
 # ADR-0004: Routes, service, repository layers wired in one composition root
 
-- **Status:** Accepted
+- **Status:** Accepted. Since [ADR-0008](0008-microservices-with-api-gateway.md) each service has its own composition root (`backend/src/services/<name>/index.js`).
 - **Date:** 2026-12-15
 - **Deciders:** Group 17
 

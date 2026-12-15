@@ -33,9 +33,10 @@ A change is done when:
 2. The docs that describe it are updated in the same pull request: the API contract
    (`docs/api/openapi.yaml`) for any endpoint change, an ADR for any hard-to-undo decision, and
    `docs/design-principles.md` when you introduce a new pattern.
-3. It follows the layer rules in [docs/architecture.md](docs/architecture.md#5-layers-inside-each-module):
-   no SQL outside repositories, no Express objects inside services, and modules wired only in
-   `backend/src/app.js`.
+3. It follows the rules in [docs/architecture.md](docs/architecture.md#4-components-inside-one-service-c4-level-3):
+   no SQL outside repositories, no Express objects inside services, each service wired only in its
+   own `backend/src/services/<name>/index.js`, and no service reading another service's database
+   (ask its `/internal` API instead, ADR-0008).
 4. Every value shown in the dashboard goes through the escaping helpers in `web/js/ui/html.js`.
 
 ## Code style

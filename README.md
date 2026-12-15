@@ -23,16 +23,17 @@ mobile data. All data in this repository is synthetic.
             │  HTTPS, JSON, /api/v1          │
             └───────────────┬────────────────┘
                  ┌──────────▼───────────┐
-                 │  Backend: modular    │  identity · incidents ·
-                 │  monolith (Node.js)  │  investigations · sync
-                 └──────────┬───────────┘
-                 ┌──────────▼───────────┐
-                 │ Database (SQLite now,│
-                 │ PostgreSQL later)    │
-                 └──────────────────────┘
+                 │  API gateway :3000   │  routing, token check
+                 └──┬────┬────┬────┬──┬─┘
+        ┌───────────┘    │    │    │  └────────────┐
+  ┌─────▼────┐ ┌─────────▼┐ ┌─▼────────────┐ ┌─────▼┐ ┌──────┐
+  │ identity │ │incidents │ │investigations│ │ sync │ │ news │  one Node.js
+  └─────┬────┘ └────┬─────┘ └──────┬───────┘ └──┬───┘ └──┬───┘  service each
+     [db]        [db]           [db]          [db]     [db]    own SQLite file
 ```
 
-Why this shape: [ADR-001](docs/adr/0001-modular-monolith.md). The full description, with C4 diagrams, is
+Why this shape: [ADR-0008](docs/adr/0008-microservices-with-api-gateway.md) (microservices, a database
+each, behind one gateway), which replaced the modular monolith of [ADR-0001](docs/adr/0001-modular-monolith.md). The full description, with C4 diagrams, is
 in [docs/architecture.md](docs/architecture.md).
 
 ## Documentation

@@ -7,6 +7,9 @@ info:
     (supervisors). Scope from the M1 proposal: suspected mining, suspected logging and forest fire reports.
     Every write marked "idempotent" requires an Idempotency-Key header (client UUID).
     Errors use { code, message }.
+    Since ADR-0008 the API is served by an API gateway in front of five services (identity, incidents,
+    investigations, sync, news). The contract did not change; clients still call one base URL.
+    A 503 TEMPORARILY_UNAVAILABLE means one service is not responding; retry later (writes are safe to retry).
 servers:
   - url: http://localhost:3000/api/v1
 security:
