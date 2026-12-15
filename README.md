@@ -59,7 +59,7 @@ docs/        Architecture, ADRs, API contract, guides
 
 ## Quick start
 
-Needs Node.js 20 or newer. Full steps are in [docs/getting-started.md](docs/getting-started.md).
+Needs Node.js 22 or newer. Full steps are in [docs/getting-started.md](docs/getting-started.md).
 
 ```bash
 cd backend

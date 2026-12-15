@@ -1,0 +1,27 @@
+{
+  "name": "gfs-backend",
+  "version": "1.0.0",
+  "description": "GFS App backend: modular monolith REST API (ADR-0001)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --experimental-sqlite --disable-warning=ExperimentalWarning src/server.js",
+    "test": "node --experimental-sqlite --disable-warning=ExperimentalWarning --test",
+    "demo-data": "node scripts/demo-data.js",
+    "measure-q1": "node scripts/measure-q1.js"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "compression": "^1.8.2",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  }
+}

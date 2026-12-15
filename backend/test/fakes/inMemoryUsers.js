@@ -1,0 +1,39 @@
+/**
+ * In-memory stand-in for the identity repository, for unit tests.
+ * It has the same methods and behaviour as the SQLite repository, so the identity service cannot
+ * tell the difference (Liskov Substitution). Tests run in milliseconds with no database.
+ */
+function inMemoryUsers(seedUsers = [], posts = ['post_atewa']) {
+  const rows = new Map(seedUsers.map((u) => [u.id, { active: 1, contact: null, ...u }]));
+  return {
+    findById: (id) => rows.get(id),
+    findByEmail: (email) => [...rows.values()].find((u) => u.email === email.toLowerCase()),
+    insert: (u) => rows.set(u.id, { contact: null, active: 1, ...u }),
+    list: () => [...rows.values()].map(({ id, email, name, role, post_id: postId, active }) => ({ id, email, name, role, postId, active })),
+    setActive: (id, active) => { rows.get(id).active = active ? 1 : 0; },
+    postExists: (id) => posts.includes(id),
+    sectors: () => [],
+    activeRangersAtPost: (postId) => [...rows.values()]
+      .filter((u) => u.role === 'RANGER' && u.active && u.post_id === postId)
+      .map(({ id, name }) => ({ id, name })),
+  };
+}
+
+// Fake PasswordHasher: readable "hashes" so tests can see what was stored. Never use outside tests.
+const fakeHasher = {
+  hash: (plain) => `hashed:${plain}`,
+  verify: (plain, hash) => hash === `hashed:${plain}`,
+};
+
+// Fake TokenIssuer: returns the claims as a string instead of signing them.
+const fakeTokens = {
+  ttlSeconds: 60,
+  issue: (claims) => `token-for:${claims.sub}:${claims.role}`,
+  verify: (token) => {
+    const [, sub, role] = token.split(':');
+    if (!sub) throw new Error('bad token');
+    return { sub, role };
+  },
+};
+
+module.exports = { inMemoryUsers, fakeHasher, fakeTokens };
