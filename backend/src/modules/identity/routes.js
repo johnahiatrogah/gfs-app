@@ -11,10 +11,15 @@ function identityRoutes({ identity, authenticate }) {
   });
   r.get('/sectors', authenticate, (_req, res) => res.json({ items: identity.sectors() }));
 
+  // Sign-up page for staff: the list of ranger posts to pick from, and the request itself (ADR-0005).
+  r.get('/posts', (_req, res) => res.json({ items: identity.posts() }));
+  r.post('/auth/account-requests', (req, res) => res.status(201).json(identity.requestAccount(req.body)));
+
   const admin = [authenticate, requireRole('ADMIN')];
   r.get('/admin/users', ...admin, (_req, res) => res.json({ items: identity.listUsers() }));
   r.post('/admin/users', ...admin, (req, res) => res.status(201).json(identity.createUser(req.body)));
   r.patch('/admin/users/:id', ...admin, (req, res) => res.json(identity.setActive(req.params.id, req.body.active)));
+  r.delete('/admin/users/:id', ...admin, (req, res) => res.json(identity.rejectRequest(req.params.id)));
   return r;
 }
 

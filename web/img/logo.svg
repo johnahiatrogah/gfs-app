@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="GFS logo: a tree on green grass">
+  <!-- GFS logo: a tree standing on green grass. Hand-written SVG, under 1 KB, so it costs almost nothing on 3G (Q1). -->
+  <circle cx="32" cy="32" r="31" fill="#eef3ec"/>
+  <!-- grass -->
+  <path d="M6 48 Q32 38 58 48 L58 50 A31 31 0 0 1 6 50 Z" fill="#4caf50"/>
+  <path d="M14 47 l2 -5 l2 5 M24 44 l2 -5 l2 5 M38 44 l2 -5 l2 5 M47 47 l2 -5 l2 5" fill="none" stroke="#2e7d32" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- trunk -->
+  <path d="M29 44 L30 30 L34 30 L35 44 Z" fill="#7a4e2d"/>
+  <!-- canopy -->
+  <circle cx="32" cy="20" r="11" fill="#2e7d32"/>
+  <circle cx="23" cy="26" r="8" fill="#388e3c"/>
+  <circle cx="41" cy="26" r="8" fill="#388e3c"/>
+  <circle cx="32" cy="28" r="7" fill="#1f5130"/>
+</svg>

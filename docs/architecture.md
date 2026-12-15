@@ -149,5 +149,5 @@ Say these honestly in the defence.
 
 - SQLite and the in-process idempotency check assume one backend process. To run several instances,
   move to PostgreSQL with a unique constraint on `(user_id, key)`.
-- No refresh tokens or login rate limiting yet.
+- No refresh tokens, and no rate limiting on sign-in or on account requests yet (ADR-0005).
 - Photos are stored on local disk. Use S3-compatible object storage when deploying.

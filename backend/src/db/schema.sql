@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS users (
   post_id       TEXT REFERENCES posts(id),   -- NULL for PUBLIC and ADMIN
   contact       TEXT,                        -- optional, PUBLIC only (Act 843: collect less)
   active        INTEGER NOT NULL DEFAULT 1,
+  pending       INTEGER NOT NULL DEFAULT 0,  -- 1 = requested on the sign-up page, waiting for an admin
   created_at    TEXT NOT NULL
 );
 

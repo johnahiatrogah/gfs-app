@@ -72,7 +72,9 @@ function createApp(db, config) {
   app.use('/api/v1', api);
 
   // The supervisor dashboard is static files served from the same origin (no CORS needed).
-  app.use(express.static(config.webDir, { maxAge: '1h', index: 'index.html' }));
+  // Production may cache the bundle for an hour (Q1). In development the browser must ask every time,
+  // or it keeps running old code after you switch branches or edit a file.
+  app.use(express.static(config.webDir, { maxAge: config.production ? '1h' : 0, index: 'index.html' }));
   app.use(errorHandler);
   return app;
 }

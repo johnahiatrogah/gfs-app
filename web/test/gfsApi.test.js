@@ -31,3 +31,14 @@ test('ids are URL-encoded', async () => {
   await createGfsApi(http).getIncident('a/b');
   assert.equal(http.calls[0].path, '/incidents/a%2Fb');
 });
+
+test('account request and admin approval calls', async () => {
+  const http = recorder();
+  const api = createGfsApi(http);
+  await api.requestAccount({ email: 'a@b.c' });
+  await api.setUserActive('usr_1', true);
+  await api.rejectRequest('usr_2');
+  assert.deepEqual(http.calls.map((c) => [c.method, c.path]), [
+    ['POST', '/auth/account-requests'], ['PATCH', '/admin/users/usr_1'], ['DELETE', '/admin/users/usr_2'],
+  ]);
+});
