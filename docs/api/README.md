@@ -28,15 +28,15 @@ Base URL: `http://localhost:3000/api/v1` during development.
 | 404 | Not found, or not yours to see |
 | 409 | `VERSION_CONFLICT`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`, `EMAIL_TAKEN`, `NOT_PENDING` |
 | 413 | Photo larger than 5 MB |
-| 503 | One service is not responding (`TEMPORARILY_UNAVAILABLE`); retry later |
+| 503 | The database was busy (`TEMPORARILY_UNAVAILABLE`); retry later |
 
-## All endpoints, by service (ADR-0008)
+## All endpoints, by module (ADR-0009)
 
-Clients call every endpoint on the gateway (`/api/v1`); the gateway sends it to the service that owns it
-([`gateway/routes.js`](../../backend/src/gateway/routes.js)). 37 operations in all; the list below and
+Clients call every endpoint on the one backend (`/api/v1`). Each endpoint belongs to one module, which
+defines it in its `routes.js` (`backend/src/modules/<name>/routes.js`). 37 operations in all; the list below and
 [openapi.yaml](openapi.yaml) match the code exactly. "Key" marks writes that need an `Idempotency-Key`.
 
-### Identity service (accounts, sign-in, posts, sectors)
+### Identity module (accounts, sign-in, posts, sectors)
 
 | Method and path | Who | What |
 |---|---|---|
@@ -54,7 +54,7 @@ Clients call every endpoint on the gateway (`/api/v1`); the gateway sends it to 
 | `PATCH /admin/users/{id}` | admin | Approve, activate or deactivate `{ active }` |
 | `DELETE /admin/users/{id}` | admin | Reject a pending request |
 
-### Incidents service (reports, cases, photos)
+### Incidents module (reports, cases, photos)
 
 | Method and path | Who | What |
 |---|---|---|
@@ -70,7 +70,7 @@ Clients call every endpoint on the gateway (`/api/v1`); the gateway sends it to 
 | `GET /me/reports` | ranger, local user | My reports, paged |
 | `GET /me/reports/{id}` | the reporter | One of my reports (local users see progress words only) |
 
-### Investigations service (assignments, review, progress)
+### Investigations module (assignments, review, progress)
 
 | Method and path | Who | What |
 |---|---|---|
@@ -82,13 +82,13 @@ Clients call every endpoint on the gateway (`/api/v1`); the gateway sends it to 
 | `GET /assignments/{id}` | assigned ranger, supervisor | One assignment |
 | `PATCH /assignments/{id}` | assigned ranger | Start, or submit findings `{ status, expectedVersion, findings? }` (Key) |
 
-### Sync service (offline rangers)
+### Sync module (offline rangers)
 
 | Method and path | Who | What |
 |---|---|---|
 | `GET /sync?cursor=` | ranger | Changes since my last cursor: `{ changes, nextCursor, hasMore }` |
 
-### News service (homepage)
+### News module (homepage)
 
 | Method and path | Who | What |
 |---|---|---|
@@ -98,7 +98,7 @@ Clients call every endpoint on the gateway (`/api/v1`); the gateway sends it to 
 | `PUT /admin/news/{id}` | admin | Edit |
 | `DELETE /admin/news/{id}` | admin | Delete |
 
-Not part of the public API: `GET /health` on the gateway (is every service up?), and each service's
-`/internal/...` endpoints, which the gateway never routes (see [architecture.md](../architecture.md)).
+Not part of the public API: `GET /health` (is the backend up and its database usable?). Modules call
+each other through in-process functions, not HTTP (see [architecture.md](../architecture.md)).
 
 Try them by hand with [requests.http](requests.http).

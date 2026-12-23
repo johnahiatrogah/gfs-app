@@ -33,10 +33,10 @@ A change is done when:
 2. The docs that describe it are updated in the same pull request: the API contract
    (`docs/api/openapi.yaml`) for any endpoint change, an ADR for any hard-to-undo decision, and
    `docs/design-principles.md` when you introduce a new pattern.
-3. It follows the rules in [docs/architecture.md](docs/architecture.md#4-components-inside-one-service-c4-level-3):
-   no SQL outside repositories, no Express objects inside services, each service wired only in its
-   own `backend/src/services/<name>/index.js`, and no service reading another service's database
-   (ask its `/internal` API instead, ADR-0008).
+3. It follows the rules in [docs/architecture.md](docs/architecture.md#rules-that-keep-the-monolith-modular):
+   no SQL outside repositories, no Express objects inside services, modules wired together only in
+   `backend/src/app.js`, and no module touching another module's tables or files (call its public
+   `api` instead, ADR-0009). `test/api/architecture.test.js` checks the last rule.
 4. Every value shown in the dashboard goes through the escaping helpers in `web/js/ui/html.js`.
 
 ## Code style

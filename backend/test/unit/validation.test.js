@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { validateReport, locationFlag } = require('../../src/services/incidents/validation');
+const { validateReport, locationFlag } = require('../../src/modules/incidents/validation');
 
 const base = { threatType: 'FIRE', description: 'Smoke over the ridge', observedAt: '2026-12-01T08:00:00Z' };
 

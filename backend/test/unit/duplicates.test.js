@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { rankDuplicates } = require('../../src/services/incidents/duplicates');
+const { rankDuplicates } = require('../../src/modules/incidents/duplicates');
 
 const at = (id, latitude, longitude, sector_id = null) => ({ id, latitude, longitude, sector_id });
 

@@ -1,6 +1,6 @@
 # ADR-0008: Microservices behind one API gateway
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0009](0009-back-to-modular-monolith.md)
 - **Date:** 2026-12-15
 - **Deciders:** Group 17
 - **Supersedes:** [ADR-0001](0001-modular-monolith.md) (shared modular monolith)

@@ -112,7 +112,7 @@ test('investigations: GET /assignments/{id} and GET /incidents/{id}/assignments'
   assert.equal(all.status, 200);
   assert.deepEqual(all.body.items.map((a) => [a.rangerName, a.current]), [['Ama Owusu', false], ['Kofi Boateng', true]]);
   assert.equal((await ctx.as('kofi').get(`/api/v1/incidents/${inc}/assignments`)).status, 403);
-  // POST on the same path still assigns (the gateway sends both methods to investigations).
+  // POST on the same path still assigns.
   const k = crypto.randomUUID();
   assert.equal((await ctx.as('sup').post(`/api/v1/incidents/${inc}/assignments`, k).send({ rangerId: 'usr_rng_ama', expectedVersion: 3 })).status, 201);
 });

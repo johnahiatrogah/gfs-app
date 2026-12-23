@@ -1,6 +1,6 @@
 # ADR-0001: Shared modular monolith backend with one REST API
 
-- **Status:** Superseded by [ADR-0008](0008-microservices-with-api-gateway.md) (accepted in Milestone 2)
+- **Status:** Superseded by [ADR-0008](0008-microservices-with-api-gateway.md), which was in turn superseded by [ADR-0009](0009-back-to-modular-monolith.md): the modular monolith is the target again
 - **Date:** 2026-12-13
 - **Deciders:** Group 17
 

@@ -17,23 +17,26 @@ mobile data. All data in this repository is synthetic.
 
 ```
  ┌──────────────────────┐        ┌──────────────────────┐
- │ Supervisor dashboard │        │ Android app (later)  │
+ │ Web app              │        │ Android app (later)  │
  │ HTML + CSS + JS      │        │ Kotlin, offline-first│
  └──────────┬───────────┘        └──────────┬───────────┘
             │  HTTPS, JSON, /api/v1          │
             └───────────────┬────────────────┘
-                 ┌──────────▼───────────┐
-                 │  API gateway :3000   │  routing, token check
-                 └──┬────┬────┬────┬──┬─┘
-        ┌───────────┘    │    │    │  └────────────┐
-  ┌─────▼────┐ ┌─────────▼┐ ┌─▼────────────┐ ┌─────▼┐ ┌──────┐
-  │ identity │ │incidents │ │investigations│ │ sync │ │ news │  one Node.js
-  └─────┬────┘ └────┬─────┘ └──────┬───────┘ └──┬───┘ └──┬───┘  service each
-     [db]        [db]           [db]          [db]     [db]    own SQLite file
+ ┌──────────────────────────▼──────────────────────────────┐
+ │  GFS backend :3000   one Node.js process (Express)      │
+ │  ┌──────────┐ ┌──────┐ ┌──────┐ ┌──────────┐ ┌───────┐  │
+ │  │ identity │ │ news │ │ sync │ │incidents │ │investi│  │  modules, each with
+ │  │          │ │      │ │      │ │          │ │gations│  │  routes / service /
+ │  └──────────┘ └──────┘ └──────┘ └──────────┘ └───────┘  │  repository and a
+ └──────────────────────────┬──────────────────────────────┘  public api
+                     ┌──────▼──────┐
+                     │   gfs.db    │  one shared SQLite database;
+                     └─────────────┘  each module owns its own tables
 ```
 
-Why this shape: [ADR-0008](docs/adr/0008-microservices-with-api-gateway.md) (microservices, a database
-each, behind one gateway), which replaced the modular monolith of [ADR-0001](docs/adr/0001-modular-monolith.md). The full description, with C4 diagrams, is
+Why this shape: [ADR-0009](docs/adr/0009-back-to-modular-monolith.md): a shared modular monolith, one
+database, with module boundaries checked by tests. It replaced the microservices of
+[ADR-0008](docs/adr/0008-microservices-with-api-gateway.md). The full description, with C4 diagrams, is
 in [docs/architecture.md](docs/architecture.md).
 
 ## Documentation
@@ -51,7 +54,7 @@ Start here, in this order:
 ## Repository layout
 
 ```
-backend/     REST API (Node.js + Express + SQLite), one folder per module
+backend/     Shared REST API: modular monolith (Node.js + Express + SQLite), one folder per module
 web/         Supervisor dashboard (plain HTML/CSS/JS, ES modules, no build step)
 docs/        Architecture, ADRs, API contract, guides
 .github/     CI workflow and pull request template

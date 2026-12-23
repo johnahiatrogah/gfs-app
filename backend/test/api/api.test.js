@@ -10,7 +10,7 @@ const key = () => crypto.randomUUID();
 const report = (extra = {}) => ({ threatType: 'MINING', locationAccuracyM: 15, description: 'Fresh excavation beside a forest track', latitude: 6.193,
   longitude: -1.245, observedAt: '2026-12-09T10:30:00Z', ...extra });
 
-// The whole system (gateway and five services) runs for these tests; see helpers.js.
+// The whole backend (every module, one in-memory database) runs for these tests; see helpers.js.
 before(async () => {
   ({ app, tokens } = await setup());
   for (const name of ['kofi', 'ama', 'esi', 'sup', 'supBia', 'admin']) assert.ok(tokens[name] !== 'Bearer undefined');

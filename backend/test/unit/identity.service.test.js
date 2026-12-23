@@ -2,7 +2,7 @@
 // This works because the service receives its dependencies instead of creating them (DIP).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { identityService } = require('../../src/services/identity/service');
+const { identityService } = require('../../src/modules/identity/service');
 const { inMemoryUsers, fakeHasher, fakeTokens } = require('../fakes/inMemoryUsers');
 
 const kofi = { id: 'usr_kofi', email: 'kofi@gfs.test', password_hash: 'hashed:Passw0rd!', name: 'Kofi', role: 'RANGER', post_id: 'post_atewa' };

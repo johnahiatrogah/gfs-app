@@ -55,7 +55,7 @@ Idempotency-Key: 1c3d5e7f-0000-4000-8000-{{$timestamp}}
 
 { "rangerId": "usr_rng_ama", "expectedVersion": 1 }
 
-### --- Added with the microservices split: one request per new endpoint ---
+### --- More endpoints: one request each ---
 
 ### My profile (any role)
 GET {{base}}/me

@@ -11,41 +11,41 @@ point at real examples in the defence and follow the same patterns when adding f
 | **O**pen/Closed | Add behaviour by adding code, not editing working code | The workflow table and the review-action map |
 | **L**iskov Substitution | Any implementation of an interface can stand in for another | In-memory fakes replace SQLite, bcrypt and JWT in unit tests |
 | **I**nterface Segregation | Depend only on the methods you use | Routes get one service; `gfsApi` needs only `{ request, blob }` |
-| **D**ependency Inversion | Business rules depend on abstractions; details are injected | each `backend/src/services/<name>/index.js` and `web/js/main.js` composition roots |
+| **D**ependency Inversion | Business rules depend on abstractions; details are injected | `backend/src/app.js` and `web/js/main.js` composition roots |
 
 ## Backend
 
 ### S: Single Responsibility
 
-Each module has three layers, and each layer has one job (see [architecture §5](architecture.md#5-layers-inside-each-module)):
+Each module has three layers, and each layer has one job (see [architecture §4](architecture.md#inside-one-module)):
 
 | File | Its one job | It must not |
 |---|---|---|
-| [`incidents/routes.js`](../backend/src/services/incidents/routes.js) | Turn HTTP requests into service calls | contain rules or SQL |
-| [`incidents/service.js`](../backend/src/services/incidents/service.js) | Apply the business rules | know about Express or SQL |
-| [`incidents/repository.js`](../backend/src/services/incidents/repository.js) | Read and write the incident tables | make decisions |
+| [`incidents/routes.js`](../backend/src/modules/incidents/routes.js) | Turn HTTP requests into service calls | contain rules or SQL |
+| [`incidents/service.js`](../backend/src/modules/incidents/service.js) | Apply the business rules | know about Express or SQL |
+| [`incidents/repository.js`](../backend/src/modules/incidents/repository.js) | Read and write the incident tables | make decisions |
 
 Inside the incidents module, the rules are split further so each piece can change on its own:
 
-- [`validation.js`](../backend/src/services/incidents/validation.js): what a valid report is, and the location flag (OK / WEAK / MISSING).
-- [`duplicates.js`](../backend/src/services/incidents/duplicates.js): what counts as a possible duplicate (1 km, 7 days).
-- [`access.js`](../backend/src/services/incidents/access.js): who may see a case (Q5).
-- [`views.js`](../backend/src/services/incidents/views.js): the JSON shape clients receive.
-- [`photoStore.js`](../backend/src/services/incidents/photoStore.js): where photo bytes are kept.
+- [`validation.js`](../backend/src/modules/incidents/validation.js): what a valid report is, and the location flag (OK / WEAK / MISSING).
+- [`duplicates.js`](../backend/src/modules/incidents/duplicates.js): what counts as a possible duplicate (1 km, 7 days).
+- [`access.js`](../backend/src/modules/incidents/access.js): who may see a case (Q5).
+- [`views.js`](../backend/src/modules/incidents/views.js): the JSON shape clients receive.
+- [`photoStore.js`](../backend/src/modules/incidents/photoStore.js): where photo bytes are kept.
 
 If the lecturer asks "what changes if the duplicate radius becomes 500 m?", the answer is one constant in
 one file.
 
 ### O: Open/Closed
 
-- **Workflow as data.** [`incidents/workflow.js`](../backend/src/services/incidents/workflow.js)
-  is a table of allowed status moves. `advanceCase()` in the service reads the table and never
+- **Workflow as data.** [`incidents/workflow.js`](../backend/src/modules/incidents/workflow.js)
+  is a table of allowed status moves. `applyTransition()` in the service reads the table and never
   mentions a specific status. A new step (for example `ESCALATE`) is a new row, not a new `if`.
 - **Review actions as a map (Strategy pattern).** `REVIEW_ACTIONS` in
-  [`investigations/service.js`](../backend/src/services/investigations/service.js) has one function per
+  [`investigations/service.js`](../backend/src/modules/investigations/service.js) has one function per
   supervisor decision (`DUPLICATE`, `CLOSED`). `review()` looks the action up and runs it; adding one
   does not change `review()`.
-- **Sync record types.** `STATE_OF` in [`sync/service.js`](../backend/src/services/sync/service.js) maps
+- **Sync record types.** `stateOf` in [`sync/service.js`](../backend/src/modules/sync/service.js) maps
   each record type to the function that builds its state.
 
 ### L: Liskov Substitution
@@ -56,9 +56,9 @@ Any object with the same methods and the same behaviour can replace another:
   repository, bcrypt and JWT. The identity service runs unchanged on them in
   [`test/unit/identity.service.test.js`](../backend/test/unit/identity.service.test.js).
 - `{ inTransaction: (fn) => fn }` can replace the SQLite transaction runner in unit tests.
-- A service's client for another service (for example `identity: { sector, user }` in
-  [`incidents/index.js`](../backend/src/services/incidents/index.js)) can be replaced by an object
-  that returns fixed answers, so a service can be tested without starting the others.
+- Another module's public api (for example `identity: { sector, user }` in
+  [`incidents/index.js`](../backend/src/modules/incidents/index.js)) can be replaced by an object
+  that returns fixed answers, so a module's service can be tested without the other modules.
 
 The rule to keep: a fake must behave like the real thing (for example, `findByEmail` is
 case-insensitive in both). A fake that behaves differently breaks substitution and gives false
@@ -66,11 +66,11 @@ confidence.
 
 ### I: Interface Segregation
 
-- Each route file receives only what it uses: `syncRoutes({ sync })` cannot reach the identity service.
-- Each service gets a client with only the calls it needs: the incidents service sees
-  `identity.sector(id)` and `identity.user(id)`, not the whole identity API.
-- The gateway's token check needs one function to find a user, so
-  [`gateway/app.js`](../backend/src/gateway/app.js) passes `identity.user`, nothing more.
+- Each route file receives only what it uses: `syncRoutes({ sync })` cannot reach the identity module.
+- Each module exposes a small public `api`, not its whole service: identity offers `user`, `sector` and
+  `rangersAtPost`; the password and token functions stay inside the module.
+- The token check needs one function to find a user, so [`app.js`](../backend/src/app.js) passes
+  `identity.api` (whose `user(id)` is all it calls) to [`shared/auth.js`](../backend/src/shared/auth.js).
 - Services list their dependencies at the top of the file in a comment, so you can see the "interface"
   they expect.
 
@@ -80,16 +80,17 @@ The business rules do not import infrastructure libraries. They receive small in
 
 | Service needs | Interface | Real implementation | Where it is chosen |
 |---|---|---|---|
-| Check passwords | `{ hash, verify }` | bcrypt, [`identity/security.js`](../backend/src/services/identity/security.js) | [`identity/index.js`](../backend/src/services/identity/index.js) |
-| Issue tokens | `{ issue, verify }` | JWT, [`identity/security.js`](../backend/src/services/identity/security.js) | `identity/index.js` |
-| Save photos | `{ save, pathOf }` | local disk, [`photoStore.js`](../backend/src/services/incidents/photoStore.js) | `incidents/index.js` |
-| All-or-nothing writes | `{ inTransaction }` | SQLite, [`lib/db.js`](../backend/src/lib/db.js) | each service's `index.js` |
-| Remember retried writes | `{ find, reserve, complete, release }` | SQLite, [`lib/idempotency.js`](../backend/src/lib/idempotency.js) | `incidents/index.js`, `investigations/index.js` |
-| Call another service | `{ get, post }` | `fetch`, [`lib/serviceClient.js`](../backend/src/lib/serviceClient.js) | [`system.js`](../backend/src/system.js) |
+| Check passwords | `{ hash, verify }` | bcrypt, [`identity/security.js`](../backend/src/modules/identity/security.js) | [`identity/index.js`](../backend/src/modules/identity/index.js) |
+| Issue tokens | `{ issue, verify }` | JWT, [`identity/security.js`](../backend/src/modules/identity/security.js) | `identity/index.js` |
+| Save photos | `{ save, pathOf }` | local disk, [`photoStore.js`](../backend/src/modules/incidents/photoStore.js) | `incidents/index.js` |
+| All-or-nothing writes | `{ inTransaction }` | SQLite, [`shared/db.js`](../backend/src/shared/db.js) | [`app.js`](../backend/src/app.js) |
+| Remember retried writes | `{ find, reserve, complete, release }` | SQLite, [`shared/idempotency.js`](../backend/src/shared/idempotency.js) | `app.js` |
+| Use another module | its public `api` | that module's `index.js` | `app.js` passes `modules` to each module |
 
-Each service's [`index.js`](../backend/src/services/incidents/index.js) is the **composition root**: the only file that picks the
-real implementations and connects them. Moving to PostgreSQL or object storage changes that file and
-the new adapter, nothing else ([ADR-0004](adr/0004-layers-and-dependency-injection.md)).
+[`app.js`](../backend/src/app.js) is the **composition root**: the only file that creates the modules and
+connects them, and each module's `index.js` picks the real implementations for that module. Moving to
+PostgreSQL or object storage changes the adapter and where it is chosen, nothing else
+([ADR-0004](adr/0004-layers-and-dependency-injection.md)).
 
 ### Other patterns used
 
@@ -97,17 +98,15 @@ the new adapter, nothing else ([ADR-0004](adr/0004-layers-and-dependency-injecti
 |---|---|---|
 | Repository | every `repository.js` | Hide SQL behind domain-named functions |
 | Factory functions | `incidentService({...})`, `createHttpClient({...})` | Build objects with their dependencies |
-| Decorator | `res.json` wrapper in [`lib/idempotency.js`](../backend/src/lib/idempotency.js) | Save the response on its way out without changing handlers |
+| Decorator | `res.json` wrapper in [`shared/idempotency.js`](../backend/src/shared/idempotency.js) | Save the response on its way out without changing handlers |
 | Optimistic concurrency | `expectedVersion` + `updateStatus(... WHERE version = ?)` | Two supervisors cannot overwrite each other |
-| Idempotency key | [`lib/idempotency.js`](../backend/src/lib/idempotency.js) | Q3: a retried request is applied once |
+| Idempotency key | [`shared/idempotency.js`](../backend/src/shared/idempotency.js) | Q3: a retried request is applied once |
 | Keyset pagination | `listForPost` in the incident repository | Q1: fast, stable pages |
-| API gateway | [`gateway/`](../backend/src/gateway) | One address and one contract for both clients; the services can change behind it (ADR-0008) |
-| Gateway offloading | [`gateway/authentication.js`](../backend/src/gateway/authentication.js) | Check tokens once, not in every service (Q5) |
-| Database per service | each `services/<name>/schema.sql` | A service can change its tables without breaking the others |
-| Transactional outbox | [`lib/outbox.js`](../backend/src/lib/outbox.js) | Q3: a change and its sync message are saved together; nothing is lost if sync is down |
-| Saga (orchestrated) | `assign`, `review`, `update` in [`investigations/service.js`](../backend/src/services/investigations/service.js) | A write that spans two services: one step that may fail (409), then local writes |
-| Idempotent receiver | `applied_operations` in the incidents service, `event_id UNIQUE` in sync | A message or call that arrives twice is applied once |
-| Timeout, fail fast | [`lib/serviceClient.js`](../backend/src/lib/serviceClient.js) | A slow service gives a 503 after 5 s instead of hanging every request |
+| Modular monolith | [`app.js`](../backend/src/app.js), each `modules/<name>/index.js` | One process and one database, split into modules with a public `api` each (ADR-0009) |
+| Facade | each module's `api` in its `index.js` | Other modules see a few functions, not the module's service, repository or tables |
+| Table ownership | each `modules/<name>/schema.sql`, checked by [`architecture.test.js`](../backend/test/api/architecture.test.js) | A module can change its tables without breaking the others, even in one shared database |
+| Unit of work | `commitAssignment`, `commitProgress`, `commitReview` in [`investigations/service.js`](../backend/src/modules/investigations/service.js) | Q3: a write across modules (status, assignment, sync feed) commits all at once or not at all |
+| Middleware | [`shared/auth.js`](../backend/src/shared/auth.js) | Check tokens once for every request, then role guards per route (Q5) |
 
 ## Web dashboard
 
@@ -160,7 +159,10 @@ the rules.
 
 1. Which module does it belong to? Put rules in its service, SQL in its repository, HTTP in its routes.
 2. Does the service need something new (an email sender, a map service)? Define the small interface it
-   needs, write the adapter in `lib/` or the service, and inject it from the service's `index.js`.
+   needs, write the adapter in `shared/` or the module, and inject it from the module's `index.js`.
+   If it needs data from another module, call that module's public `api` (add a function there if
+   needed). Never query its tables or `require()` its files: `architecture.test.js` will fail.
+
 3. Is it a new case status or supervisor action? Add a row to `workflow.js` and an entry to
    `REVIEW_ACTIONS`, and update the state diagram in `architecture.md`.
 4. Is it a new dashboard screen? Write a view with `show({ params, query })` and register its route in `main.js`.

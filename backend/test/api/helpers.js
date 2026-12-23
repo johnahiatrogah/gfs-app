@@ -4,26 +4,34 @@ const path = require('path');
 const crypto = require('crypto');
 const { after } = require('node:test');
 const request = require('supertest');
-const { startSystem } = require('../../src/system');
+const { openDatabase } = require('../../src/shared/db');
+const { createApp, seedAll, SCHEMAS } = require('../../src/app');
+const { loadConfig } = require('../../src/config');
 
 const ACCOUNTS = {
   kofi: 'kofi@gfs.test', ama: 'ama@gfs.test', esi: 'esi@gfs.test', yaa: 'yaa@gfs.test',
   sup: 'supervisor.atewa@gfs.test', supBia: 'supervisor.bia@gfs.test', admin: 'admin@gfs.test',
 };
 
-// Every system a test file starts is stopped when that file finishes.
-const running = [];
-after(() => Promise.all(running.map((s) => s.close())));
+// Every database a test file opens is closed when that file finishes.
+const open = [];
+after(() => open.forEach((db) => db.close()));
 
 /**
- * Starts all five services and the gateway (in-memory databases, free ports) and signs in the demo
- * accounts. `app` is the gateway's address: tests call the API exactly as the phone and dashboard do.
+ * The whole backend (every module, one in-memory database) with demo data, and the demo accounts
+ * signed in. `app` is the Express app: tests call the API exactly as the phone and dashboard do.
+ * `system.db` and `system.modules` let a test look inside.
  */
 async function setup() {
   const uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gfs-'));
-  const system = await startSystem({ uploadDir, jwtSecret: 'test-secret', maxPhotoBytes: 1024 });
-  running.push(system);
-  const app = system.url;
+  const config = loadConfig({ dbFile: ':memory:', uploadDir, jwtSecret: 'test-secret', maxPhotoBytes: 1024 });
+  const db = openDatabase(config.dbFile, SCHEMAS);
+  seedAll(db);
+  const { app, modules } = createApp(db, config);
+  open.push(db);
+
+  const system = { db, modules, config };
+
   const tokens = {};
   for (const [name, email] of Object.entries(ACCOUNTS)) {
     const res = await request(app).post('/api/v1/auth/login').send({ email, password: 'Passw0rd!' });

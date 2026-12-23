@@ -6,8 +6,7 @@
       "type": "node",
       "request": "launch",
       "cwd": "${workspaceFolder}/backend",
-      "program": "${workspaceFolder}/backend/src/start.js",
-      "autoAttachChildProcesses": true,
+      "program": "${workspaceFolder}/backend/src/server.js",
       "runtimeArgs": ["--experimental-sqlite", "--disable-warning=ExperimentalWarning"],
       "console": "integratedTerminal"
     },
