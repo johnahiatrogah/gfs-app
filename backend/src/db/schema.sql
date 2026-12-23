@@ -110,3 +110,19 @@ CREATE TABLE IF NOT EXISTS change_log (
   at          TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_change_log_ranger ON change_log(ranger_id, seq);
+
+-- Public news on the homepage (ADR-0006). Written by admins; readable by anyone.
+CREATE TABLE IF NOT EXISTS news (
+  seq          INTEGER PRIMARY KEY AUTOINCREMENT,
+  id           TEXT NOT NULL UNIQUE,
+  title        TEXT NOT NULL,
+  summary      TEXT NOT NULL,
+  body         TEXT NOT NULL,
+  category     TEXT NOT NULL CHECK (category IN ('MINING','LANDS','FORESTS','COMMUNITIES')),
+  source_name  TEXT,
+  source_url   TEXT,
+  published_at TEXT NOT NULL,
+  created_by   TEXT NOT NULL REFERENCES users(id),
+  updated_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_news_published ON news(published_at, seq);

@@ -58,7 +58,8 @@ cd backend
 npm start
 ```
 
-Open <http://localhost:3000/> and sign in as a supervisor:
+Open <http://localhost:3000/>. You see the public homepage with the latest news. Click **Sign in** at the
+top right and use one of these accounts:
 
 | Role | Email | Password | Ranger post |
 |---|---|---|---|

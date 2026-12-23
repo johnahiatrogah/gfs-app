@@ -19,6 +19,16 @@ export function createGfsApi(http) {
     posts: () => http.request('/posts'),
     requestAccount: (form) => http.request('/auth/account-requests', { method: 'POST', body: form }),
 
+    // Homepage news (public) and admin news editing (ADR-0006).
+    latestNews: ({ cursor, limit = 6 } = {}) => {
+      const q = new URLSearchParams({ limit: String(limit) });
+      if (cursor) q.set('cursor', cursor);
+      return http.request(`/news?${q}`);
+    },
+    createNews: (article) => http.request('/admin/news', { method: 'POST', body: article }),
+    updateNews: (newsId, article) => http.request(`/admin/news/${id(newsId)}`, { method: 'PUT', body: article }),
+    deleteNews: (newsId) => http.request(`/admin/news/${id(newsId)}`, { method: 'DELETE' }),
+
     // Admin: account requests and accounts.
     users: () => http.request('/admin/users'),
     setUserActive: (userId, active) => http.request(`/admin/users/${id(userId)}`, { method: 'PATCH', body: { active } }),

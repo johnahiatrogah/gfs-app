@@ -21,7 +21,11 @@ const RUNS = 20, TARGET_MS = 10000;
   const runs = [];
   for (let i = 0; i < RUNS; i++) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-    await context.addInitScript((t) => sessionStorage.setItem('gfs.token', t), login.accessToken);
+    // Start already signed in, as a supervisor who opens the dashboard would be (see web/js/app/session.js).
+    await context.addInitScript(([t, user]) => {
+      sessionStorage.setItem('gfs.token', t);
+      sessionStorage.setItem('gfs.user', JSON.stringify(user));
+    }, [login.accessToken, { name: login.name, role: login.role, expiresAt: Date.now() + login.expiresIn * 1000 }]);
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);
     await cdp.send('Network.enable');
@@ -29,7 +33,7 @@ const RUNS = 20, TARGET_MS = 10000;
     let bytes = 0;
     cdp.on('Network.loadingFinished', (e) => { bytes += e.encodedDataLength; });
     const t0 = Date.now();
-    await page.goto(`${BASE}/`);
+    await page.goto(`${BASE}/#/incidents`);
     await page.waitForFunction(() => document.querySelectorAll('#incident-table tbody tr').length >= 20, null, { timeout: 60000 });
     const ms = Date.now() - t0;
     runs.push({ run: i + 1, ms, transferredBytes: bytes, pass: ms < TARGET_MS });

@@ -26,6 +26,16 @@ components:
       properties: { code: { type: string, example: VERSION_CONFLICT }, message: { type: string } }
     Status: { type: string, enum: [REPORTED, ASSIGNED, IN_PROGRESS, FINDINGS_SUBMITTED, DUPLICATE, CLOSED] }
     ThreatType: { type: string, enum: [MINING, LOGGING, FIRE] }
+    NewsInput:
+      type: object
+      required: [title, summary, body, category]
+      properties:
+        title: { type: string, minLength: 5, maxLength: 150 }
+        summary: { type: string, minLength: 10, maxLength: 300 }
+        body: { type: string, minLength: 10, maxLength: 5000 }
+        category: { type: string, enum: [MINING, LANDS, FORESTS, COMMUNITIES] }
+        sourceName: { type: string, maxLength: 100 }
+        sourceUrl: { type: string, format: uri, description: http or https only }
     NewIncident:
       type: object
       description: Give coordinates, a sectorId or a landmark. Public reporters must give sectorId (routes the tip to a post).
@@ -172,6 +182,29 @@ paths:
         '201': { description: Request stored (pending true, no token) }
         '400': { description: Validation failed, or role not allowed }
         '409': { description: EMAIL_TAKEN }
+  /news:
+    get:
+      security: []
+      summary: Latest homepage news, newest first (ADR-0006)
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, default: 6, maximum: 100 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses: { '200': { description: "{ items: [{ id, title, summary, body, category, sourceName, sourceUrl, publishedAt }], nextCursor }" } }
+  /admin/news:
+    post:
+      summary: Admin publishes a news article
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NewsInput' } } } }
+      responses: { '201': { description: Published }, '400': { description: Validation failed }, '403': { description: Not an admin } }
+  /admin/news/{id}:
+    put:
+      summary: Admin edits a news article
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NewsInput' } } } }
+      responses: { '200': { description: Updated }, '404': { description: Not found } }
+    delete:
+      summary: Admin deletes a news article
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Deleted }, '404': { description: Not found } }
   /sectors:
     get: { summary: Fictional forest sectors and the post each belongs to, responses: { '200': { description: Sectors } } }
   /rangers:

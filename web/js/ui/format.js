@@ -13,6 +13,11 @@ export const STATUS_LABELS = {
   CLOSED: 'Closed',
 };
 
+export const NEWS_CATEGORY_LABELS = {
+  MINING: 'Galamsey and mining', LANDS: 'Lands and natural resources', FORESTS: 'Forests', COMMUNITIES: 'Communities',
+};
+export const newsCategoryLabel = (c) => NEWS_CATEGORY_LABELS[c] ?? String(c ?? '');
+
 export const OUTCOME_LABELS = { CONFIRMED: 'Confirmed', NOT_CONFIRMED: 'Not confirmed', DISMISSED: 'Dismissed (false tip)' };
 
 const label = (table) => (value) => table[value] ?? String(value ?? '');
@@ -43,6 +48,12 @@ export function distanceLabel(metres) {
   if (!hasValue(metres)) return 'same sector';
   if (metres < 1000) return `${Math.round(metres)} m away`;
   return `${(metres / 1000).toFixed(1)} km away`;
+}
+
+export function formatDate(iso, locale = undefined) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(locale, { dateStyle: 'medium' });
 }
 
 export function formatDateTime(iso, locale = undefined) {
