@@ -10,8 +10,8 @@ point at real examples in the defence and follow the same patterns when adding f
 | **S**ingle Responsibility | A module has one reason to change | Each backend module splits into `routes.js` / `service.js` / `repository.js` |
 | **O**pen/Closed | Add behaviour by adding code, not editing working code | The workflow table and the review-action map |
 | **L**iskov Substitution | Any implementation of an interface can stand in for another | In-memory fakes replace SQLite, bcrypt and JWT in unit tests |
-| **I**nterface Segregation | Depend only on the methods you use | Each route file gets only its own service |
-| **D**ependency Inversion | Business rules depend on abstractions; details are injected | `backend/src/app.js` composition root |
+| **I**nterface Segregation | Depend only on the methods you use | Routes get one service; `gfsApi` needs only `{ request, blob }` |
+| **D**ependency Inversion | Business rules depend on abstractions; details are injected | `backend/src/app.js` and `web/js/main.js` composition roots |
 
 ## Backend
 
@@ -98,6 +98,44 @@ the new adapter, nothing else ([ADR-0004](adr/0004-layers-and-dependency-injecti
 | Idempotency key | [`shared/idempotency.js`](../backend/src/shared/idempotency.js) | Q3: a retried request is applied once |
 | Keyset pagination | `listForPost` in the incident repository | Q1: fast, stable pages |
 
+## Web dashboard
+
+The dashboard follows the same ideas without a framework ([ADR-0003](adr/0003-web-dashboard-plain-js.md)).
+
+```
+web/js/
+  main.js                 composition root: creates everything and connects it
+  api/httpClient.js       transport: URLs, headers, tokens, idempotency keys, errors
+  api/gfsApi.js           one function per endpoint the dashboard uses
+  app/session.js          who is signed in (sessionStorage)
+  app/router.js           which screen to show for the URL (#/incidents/inc_1)
+  app/sectorDirectory.js  sector names, loaded once
+  domain/caseRules.js     which actions to offer for a case status
+  ui/html.js              safe HTML templates (escapes everything)
+  ui/format.js            labels, dates, coordinates (pure functions)
+  ui/components.js        badges, messages, select options
+  views/loginView.js      sign-in screen
+  views/incidentListView.js   report list with filters
+  views/caseTemplates.js  case page markup (pure)
+  views/caseView.js       case page behaviour (loading, clicks, API calls)
+```
+
+| Principle | Where |
+|---|---|
+| S | Transport ([`httpClient.js`](../web/js/api/httpClient.js)) is separate from endpoints ([`gfsApi.js`](../web/js/api/gfsApi.js)). Case markup ([`caseTemplates.js`](../web/js/views/caseTemplates.js)) is separate from case behaviour ([`caseView.js`](../web/js/views/caseView.js)). |
+| O | A new screen is a new entry in the `routes` list in [`main.js`](../web/js/main.js); [`router.js`](../web/js/app/router.js) does not change. |
+| L | Tests replace `fetch`, `sessionStorage` and the HTTP client with fakes ([`web/test/`](../web/test/)). |
+| I | `gfsApi` needs only `{ request, blob }`; views get only `api`, `sectors` and (for the list) `router.go`. |
+| D | Views never call `fetch` or read `sessionStorage`; [`main.js`](../web/js/main.js) injects them. |
+
+**Security by construction.** All markup goes through the `html` tag in
+[`ui/html.js`](../web/js/ui/html.js), which escapes every inserted value, and `mount()` refuses plain
+strings. Public tips are untrusted input, so this protects supervisors from script injection (Q5).
+
+**The server stays the authority.** [`domain/caseRules.js`](../web/js/domain/caseRules.js) only decides
+which buttons to show. The backend workflow still rejects anything invalid, so a stale page cannot break
+the rules.
+
 ## Checklist for new code
 
 1. Which module does it belong to? Put rules in its service, SQL in its repository, HTTP in its routes.
@@ -105,4 +143,5 @@ the new adapter, nothing else ([ADR-0004](adr/0004-layers-and-dependency-injecti
    needs, write the adapter in `shared/` or the module, and inject it from `app.js`.
 3. Is it a new case status or supervisor action? Add a row to `workflow.js` and an entry to
    `REVIEW_ACTIONS`, and update the state diagram in `architecture.md`.
-4. Write the unit test with fakes first, then one API test.
+4. Is it a new dashboard screen? Write a view with `show({ params, query })` and register its route in `main.js`.
+5. Write the unit test with fakes first, then one API test.
