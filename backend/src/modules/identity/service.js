@@ -12,7 +12,8 @@ const REQUESTABLE = ['RANGER', 'SUPERVISOR'];
  * Identity and access: sign in, public registration, account management.
  *
  * Dependencies (all injected by index.js, so this file never imports bcrypt, jsonwebtoken or SQLite):
- *   users:  identity repository (findById, findByEmail, insert, list, setActive, postExists, sectors)
+ *   users:  identity repository (findById, findByEmail, insert, list, setActive, postExists, sectors,
+ *           activeSupervisorCount)
  *   hasher: PasswordHasher { hash, verify }
  *   tokens: TokenIssuer { issue, ttlSeconds }
  */
@@ -76,7 +77,16 @@ function identityService({ users, hasher, tokens }) {
       return { id: user.id, email: user.email, name, role, postId: user.post_id };
     },
 
-    listUsers: () => users.list(),
+    /**
+     * Every account, plus the ranger posts that have no active supervisor. Tips sent to such a post's
+     * sectors are seen by nobody, so the admin page should warn about them.
+     */
+    listUsers() {
+      return {
+        items: users.list(),
+        postsWithoutSupervisor: users.posts().filter((p) => users.activeSupervisorCount(p.id) === 0),
+      };
+    },
 
     // One account, as the admin's account list shows it (no password hash).
     getUser(id) {
@@ -145,9 +155,19 @@ function identityService({ users, hasher, tokens }) {
       return { id, rejected: true };
     },
 
+    /**
+     * Approve, activate or deactivate an account. A post must keep at least one active supervisor:
+     * without one, nobody sees or assigns the tips sent to that post (409 LAST_SUPERVISOR).
+     */
     setActive(id, active) {
-      if (!users.findById(id)) throw notFound('User not found.');
+      const user = users.findById(id);
+      if (!user) throw notFound('User not found.');
       if (typeof active !== 'boolean') throw badRequest('active must be true or false.');
+      if (!active && user.active && user.role === 'SUPERVISOR' && users.activeSupervisorCount(user.post_id) <= 1) {
+        throw conflict('LAST_SUPERVISOR',
+          'This is the only active supervisor at this post. Approve or activate another supervisor there first.');
+      }
+
       users.setActive(id, active); // approving a pending request is setActive(id, true)
       return { id, active, pending: false };
     },

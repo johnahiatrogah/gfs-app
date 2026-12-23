@@ -26,8 +26,9 @@ Base URL: `http://localhost:3000/api/v1` during development.
 | 401 | Not signed in or token expired (`UNAUTHENTICATED`) |
 | 403 | Signed in, but your role cannot do this (`FORBIDDEN`), the account is waiting for approval (`ACCOUNT_PENDING`), the role picked at sign-in is not the account's (`ROLE_MISMATCH`), or the current password is wrong (`WRONG_PASSWORD`) |
 | 404 | Not found, or not yours to see |
-| 409 | `VERSION_CONFLICT`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`, `EMAIL_TAKEN`, `NOT_PENDING` |
+| 409 | `VERSION_CONFLICT`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`, `EMAIL_TAKEN`, `NOT_PENDING`, `LAST_SUPERVISOR` (a post must keep one active supervisor) |
 | 413 | Photo larger than 5 MB |
+| 429 | `RATE_LIMITED`: too many sign-in attempts (10 per 15 min per address and email) or sign-ups (20 per hour per address); wait for `Retry-After` seconds |
 | 503 | The database was busy (`TEMPORARILY_UNAVAILABLE`); retry later |
 
 ## All endpoints, by module (ADR-0008)
