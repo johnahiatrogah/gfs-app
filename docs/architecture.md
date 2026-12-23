@@ -1,8 +1,11 @@
 # Architecture
 
 This document describes the GFS system using the **C4 model** (Lecture 3): first the system in its
-world (context), then the deployable parts (containers), then the inside of the backend (components).
-Diagrams use Mermaid, which GitHub and VS Code (with the recommended extension) draw automatically.
+world (context), then the deployable parts (containers: the clients and one backend), then the modules
+inside the backend (components). The backend is a **shared modular monolith**: one process, one
+database, five modules with explicit boundaries ([ADR-0001](adr/0001-modular-monolith.md),
+[ADR-0008](adr/0008-module-boundaries-and-shared-database.md)). Diagrams use Mermaid, which GitHub and VS Code (with the
+recommended extension) draw automatically.
 
 ## 1. Quality goals that drive the design
 
@@ -12,9 +15,9 @@ These come from our Milestone 1 proposal. Every design decision below should tra
 |---|---|---|---|
 | Q1 | Performance on slow networks | 20 report summaries load in < 10 s on 3G, in 19 of 20 tries | Small JSON pages (cursor pagination), gzip, no frontend framework |
 | Q2 | Offline continuity | 20 reports + 10 drafts survive airplane mode and restart | Android local database (later); the web dashboard keeps the app and last-seen cases offline (ADR-0007) |
-| Q3 | Safe sync | 100 queued updates sync in < 60 s with zero duplicates or loss | `Idempotency-Key` on every write, change feed with cursor |
+| Q3 | Safe sync | 100 queued updates sync in < 60 s with zero duplicates or loss | `Idempotency-Key` on every write, change feed with cursor, written in the same transaction as the change it describes |
 | Q4 | Device responsiveness | Cached case detail opens in < 2 s on a 2 GB Android 10 phone | Android cache (later); web: saved case page offline in ~33 ms |
-| Q5 | Access control and privacy | All 20 defined unauthorised attempts are blocked | Role checks in routes, case-level access policy, reporter identity hidden from rangers |
+| Q5 | Access control and privacy | All 20 defined unauthorised attempts are blocked | One token check for every request (`shared/auth.js`), role checks on each route, case-level access policy owned by the incidents module, reporter identity hidden from rangers |
 | Data | Data budget | 20 summaries ≤ 100 KB, excluding images | Summaries carry 120-character excerpts; photos load only on request |
 
 ## 2. System context (C4 level 1)
@@ -33,105 +36,132 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-  supervisor([Supervisor]) --> web
+  supervisor([Supervisor / Ranger / Local user / Admin]) --> web
   ranger([Ranger / Public]) --> android
   subgraph GFS system
-    web["Supervisor web dashboard<br/>HTML, CSS, JavaScript modules<br/>(web/)"]
-    android["Android app<br/>Kotlin, Room, WorkManager<br/>(later)"]
-    api["Backend API: modular monolith<br/>Node.js, Express<br/>(backend/)"]
-    db[("Database<br/>SQLite now, PostgreSQL in production")]
-    files[("Photo storage<br/>local disk now, object storage later")]
+    web["Web app<br/>HTML, CSS, JavaScript modules<br/>(web/)"]
+    android["Android app<br/>Kotlin<br/>(later)"]
+    backend["GFS backend :3000<br/>Node.js + Express, ONE process<br/>modular monolith (backend/src)"]
+    db[("gfs.db<br/>one shared SQLite database")]
+    files[("photo files")]
   end
-  web -- "JSON over HTTPS, /api/v1, bearer token" --> api
-  android -- "JSON over HTTPS, /api/v1, bearer token" --> api
-  api --> db
-  api --> files
+  web -- "JSON over HTTPS, /api/v1, bearer token" --> backend
+  android -- "JSON over HTTPS, /api/v1, bearer token" --> backend
+  backend --> db
+  backend --> files
 ```
 
-Both clients use **one shared REST API**. There is no separate backend per client (ADR-001 rejected
-microservices with backends-for-frontends for a team of four in one semester).
+Both clients use **one REST contract** (`/api/v1`, [openapi.yaml](api/openapi.yaml)) served by **one
+shared backend**. The same process also serves the web app's files, so the browser needs no CORS.
 
-## 4. Backend components (C4 level 3)
-
-The backend is a **modular monolith**: one deployable process, split inside into modules that match
-the business areas from Milestone 2.
+## 4. Modules inside the backend (C4 level 3)
 
 ```mermaid
-flowchart LR
-  subgraph backend [Backend process]
-    direction LR
-    identity["identity<br/>login, accounts, sectors"]
-    incidents["incidents<br/>reports, location flags,<br/>duplicates, photos"]
-    investigations["investigations<br/>assign, review, findings,<br/>status workflow"]
-    sync["sync<br/>change feed for<br/>offline rangers"]
-    news["news<br/>public homepage<br/>articles"]
-    shared["shared<br/>errors, auth, idempotency,<br/>transactions"]
+flowchart TB
+  subgraph backend["GFS backend (one process)"]
+    auth["shared/auth.js<br/>token check, role guards"]
+    identity["identity<br/>sign-in, accounts, posts, sectors"]
+    news["news<br/>homepage articles"]
+    sync["sync<br/>change feed for offline rangers"]
+    incidents["incidents<br/>reports, case status, history, photos"]
+    investigations["investigations<br/>assign, review, ranger progress"]
   end
-  investigations --> incidents
-  investigations --> identity
-  sync --> incidents
-  identity --> shared
-  incidents --> shared
-  investigations --> shared
-  sync --> shared
-  news --> shared
+  db[("gfs.db")]
+  auth -. "user(id)" .-> identity
+  incidents -. "sector(id), user(id)" .-> identity
+  investigations -. "user(id), rangersAtPost()" .-> identity
+  investigations -. "record(), transition()" .-> incidents
+  incidents -. "record()" .-> sync
+  investigations -. "record()" .-> sync
+  sync -. "lookup() when a ranger pulls" .-> incidents & investigations
+  identity & news & sync & incidents & investigations --> db
 ```
 
-Rules between modules:
+Dotted arrows are calls to another module's **public api**: ordinary function calls in the same process.
 
-- A module talks to another module only through what that module exports (its repository or service),
-  never by writing SQL against the other module's tables.
-- Arrows point one way. `incidents` does not know `investigations` exists, so there are no cycles.
-- `shared` holds technical building blocks only. It knows nothing about forests or incidents.
+### Who owns what
 
-## 5. Layers inside each module
+| Module | Tables it owns (in gfs.db) | Public api for other modules | Uses |
+|---|---|---|---|
+| identity | users, posts, sectors | `user(id)`, `sector(id)`, `rangersAtPost(postId)` | nothing |
+| news | news | none | nothing |
+| sync | change_log | `record(rangerIds, type, id, op)` | incidents, investigations: `lookup()` when a ranger pulls |
+| incidents | incidents, case_history, photos | `record(id)`, `transition(id, change)`, `lookup(ids, viewer)` | identity, sync |
+| investigations | assignments | `lookup(ids)` | identity, incidents, sync |
+| (shared) | idempotency_keys | | |
 
-Every module has the same three layers. Dependencies point **inwards**, towards the business rules
-(the dependency rule from Lecture 2).
+### Rules that keep the monolith modular
+
+A shared database makes it easy to reach into another module's tables. These rules stop that, and
+[`test/api/architecture.test.js`](../backend/test/api/architecture.test.js) fails the build when the
+first two are broken:
+
+1. **A module's SQL uses only its own tables**, the ones in its own `schema.sql`.
+2. **A module never `require()`s another module's files.** It gets the other module's `api` from the
+   composition root ([`app.js`](../backend/src/app.js)), the only place that wires modules together.
+3. **No foreign keys between modules.** Ids from another module (a reporter id, a sector id) are plain
+   text, so a module can change its tables, or later be moved out into a service, without breaking the others.
+4. **One owner per rule.** Only the incidents module changes a case's status, so the version check and the
+   workflow table are applied in one place, whichever module asks.
+5. `shared/` holds technical building blocks (database adapter, errors, auth, idempotency, cursors).
+   It holds no business rules.
+
+### Inside one module
+
+Every module has the same shape (ADR-0004). Example: incidents.
 
 ```
-  routes.js      HTTP adapter: reads the request, calls the service, writes the response.
-      │          Knows Express. Knows nothing about SQL.
-      ▼
-  service.js     Business rules: validation, status workflow, access policy.
-      │          Knows nothing about HTTP or SQL. Receives its repositories as parameters.
-      ▼
-  repository.js  Data access: the only place with SQL for this module's tables.
+  modules/incidents/
+    index.js        builds the module: repository, service, routes; exports { api, routes }
+    routes.js       HTTP adapter (/api/v1/...): roles, request -> service call
+    service.js      business rules: reports, access, duplicates, status changes
+    repository.js   the only file with SQL for this module's tables
+    schema.sql      this module's tables
+    access.js, validation.js, duplicates.js, views.js, workflow.js   pure rules, unit tested
 ```
 
-The wiring happens in one place, the **composition root** `backend/src/app.js`. It builds each
-repository, passes it into the service that needs it, and passes each service into its routes. No
-module creates its own dependencies, which is what makes them easy to test and replace.
+Dependencies point **inwards** (Lecture 2): routes call the service; the service receives its repository
+and the other modules' apis as parameters, so unit tests can pass fakes.
 
-## 6. What happens on one request
+## 5. What happens on one request
 
 Example: a supervisor assigns a ranger to a case.
 
 ```mermaid
 sequenceDiagram
-  participant W as Web dashboard
-  participant R as investigations/routes
-  participant A as shared/auth
-  participant I as shared/idempotency
-  participant S as investigations/service
-  participant Repo as repositories
-  W->>R: POST /api/v1/incidents/{id}/assignments<br/>Authorization, Idempotency-Key, {rangerId, expectedVersion}
-  R->>A: who is calling? role SUPERVISOR?
-  R->>I: seen this key before? (replay if yes)
-  R->>S: assign(supervisor, id, body)
-  S->>Repo: load case, check post, version, workflow
-  S->>Repo: update status (only if version unchanged), add history, create assignment
-  S-->>R: {assignmentId, status, version}
-  R-->>W: 201 Created
+  participant W as Web app
+  participant A as shared/auth.js
+  participant ID as identity
+  participant INV as investigations
+  participant INC as incidents
+  participant S as sync
+  participant DB as gfs.db
+  W->>A: POST /api/v1/incidents/{id}/assignments<br/>Authorization, Idempotency-Key, {rangerId, expectedVersion}
+  A->>A: check token signature and expiry
+  A->>ID: user(sub): still active?
+  A->>INV: route: role SUPERVISOR? key seen before? (replay if yes)
+  INV->>INC: record(id): case at my post?
+  INV->>ID: user(rangerId): active ranger at this post?
+  INV->>DB: BEGIN
+  INV->>INC: transition(id, ASSIGN, expectedVersion)
+  INC->>DB: version + workflow check, update case, add history
+  INV->>DB: revoke previous assignment, insert new one
+  INV->>S: record(rangers, ASSIGNMENT / INCIDENT)
+  S->>DB: insert change_log rows
+  INV->>DB: COMMIT
+  INV-->>W: 201 {assignmentId, status, version}
 ```
 
-If another supervisor changed the case first, the version check fails and the API answers
-`409 VERSION_CONFLICT`. The dashboard then reloads the case and tells the user.
+Everything between `BEGIN` and `COMMIT` is one SQLite transaction across three modules. If another
+supervisor changed the case first, `transition()` throws `409 VERSION_CONFLICT`, the transaction rolls
+back, and nothing is written: no assignment, no feed entry. The web app reloads the case. If the
+phone's connection drops and it retries, the `Idempotency-Key` returns the first answer instead of
+assigning twice.
 
-## 7. Case workflow
+## 6. Case workflow
 
-All status rules live in one table, `backend/src/modules/investigations/workflow.js`, so the web and
-Android clients cannot disagree about them.
+All status rules live in one table, [`modules/incidents/workflow.js`](../backend/src/modules/incidents/workflow.js),
+in the module that owns the case, so the web and Android clients (and the other modules) cannot disagree about them.
 
 ```mermaid
 stateDiagram-v2
@@ -145,11 +175,24 @@ stateDiagram-v2
   REPORTED --> DUPLICATE: mark duplicate (supervisor)
 ```
 
+## 7. Failure behaviour
+
+| What fails | What the user sees |
+|---|---|
+| The backend process | Everything stops for both clients. The web app keeps working from its saved copy (ADR-0007) and the Android app from its local database; restart the process. |
+| One request (a bug, a bad input) | That request gets an error with a `{ code, message }` body; the error handler keeps the process running. |
+| The database is busy for more than 5 s | `503 TEMPORARILY_UNAVAILABLE`; the client retries with the same `Idempotency-Key`. |
+| A write fails half way | Nothing is saved: every write is one transaction, across modules. |
+
 ## 8. Known limits
 
 Say these honestly in the defence.
 
-- SQLite and the in-process idempotency check assume one backend process. To run several instances,
+- One process: a crash stops both clients, and the modules cannot be scaled separately. When measured
+  load says one module (most likely sync) needs to scale on its own, move it out behind its public api
+  (ADR-0008, "Review when").
+- SQLite and the in-process idempotency reservation assume one backend instance. To run several,
   move to PostgreSQL with a unique constraint on `(user_id, key)`.
+- One HS256 secret signs tokens. In production use RS256 with the private key held only by the identity module's host.
 - No refresh tokens, and no rate limiting on sign-in or on account requests yet (ADR-0005).
 - Photos are stored on local disk. Use S3-compatible object storage when deploying.

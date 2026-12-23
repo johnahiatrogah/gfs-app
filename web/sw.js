@@ -25,6 +25,7 @@ const CACHEABLE_API = [
   /^\/api\/v1\/incidents(\?|$)/,
   /^\/api\/v1\/incidents\/[^/]+$/,
   /^\/api\/v1\/incidents\/[^/]+\/possible-duplicates$/,
+  /^\/api\/v1\/me\/(reports|assignments)(\?|$)/,
 ];
 
 self.addEventListener('install', (event) => {
@@ -40,7 +41,10 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data === 'clear-data') event.waitUntil(caches.delete(DATA_CACHE));
+  if (event.data === 'clear-data') {
+    clearing = caches.delete(DATA_CACHE);
+    event.waitUntil(clearing);
+  }
 });
 
 self.addEventListener('fetch', (event) => {
@@ -61,13 +65,22 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(networkFirst(request, SHELL_CACHE, request.mode === 'navigate' ? './' : null));
 });
 
+// The last "forget saved data" request. Saving waits for it, so an answer that arrives right after
+// sign-in is not written into the cache that is being deleted (it would be lost).
+let clearing = Promise.resolve();
+
+async function save(cacheName, request, copy) {
+  await clearing.catch(() => {});
+  await (await caches.open(cacheName)).put(request, copy);
+}
+
 async function networkFirst(request, cacheName, fallbackKey = null) {
-  const cache = await caches.open(cacheName);
   try {
     const response = await fetch(request);
-    if (response.ok) cache.put(request, await stamped(response.clone()));
+    if (response.ok) save(cacheName, request, await stamped(response.clone())).catch(() => {});
     return response;
   } catch {
+    const cache = await caches.open(cacheName);
     const saved = (await cache.match(request)) || (fallbackKey && (await cache.match(fallbackKey)));
     if (saved) return saved;
     return new Response(JSON.stringify({ code: 'OFFLINE', message: 'You are offline and this page has not been saved on this device yet.' }),

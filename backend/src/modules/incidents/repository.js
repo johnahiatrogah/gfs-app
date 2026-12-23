@@ -1,6 +1,7 @@
 // Data access for incidents, their history and photos. The only file with SQL for these tables.
-// It also reads the case's current assignment (read-only) because the access policy needs it;
-// creating and changing assignments belongs to the investigations module.
+// The case's current assignment is a copy kept on the incident row (see schema.sql); the
+// investigations module owns the real assignment records.
+
 function incidentRepository(db) {
   const summaryColumns = `seq, id, threat_type, status, version, observed_at, created_at, latitude, longitude,
     location_flag, sector_id, reporter_role, substr(description, 1, 120) AS summary,
@@ -14,13 +15,15 @@ function incidentRepository(db) {
        @location_accuracy_m, @location_source, @location_flag, @sector_id, @landmark, @observed_at, @status,
        @version, @created_at, @updated_at)`),
     findById: db.prepare('SELECT * FROM incidents WHERE id = ?'),
-    findSector: db.prepare('SELECT * FROM sectors WHERE id = ?'),
     updateStatus: db.prepare(`UPDATE incidents
       SET status = @status, version = version + 1, updated_at = @updatedAt,
           outcome = COALESCE(@outcome, outcome), duplicate_of = COALESCE(@duplicateOf, duplicate_of),
           confirmed_latitude = COALESCE(@confirmedLatitude, confirmed_latitude),
           confirmed_longitude = COALESCE(@confirmedLongitude, confirmed_longitude)
       WHERE id = @id AND version = @expectedVersion`),
+    setAssignment: db.prepare(`UPDATE incidents SET assignment_id = @id, assigned_ranger_id = @rangerId,
+      assigned_ranger_name = @rangerName, assignment_status = @status, assignment_findings = @findings
+      WHERE id = @incidentId`),
     listForPost: db.prepare(`SELECT ${summaryColumns} FROM incidents
       WHERE post_id = @postId AND (@status IS NULL OR status = @status)
         AND (@threatType IS NULL OR threat_type = @threatType)
@@ -33,31 +36,31 @@ function incidentRepository(db) {
     openSimilar: db.prepare(`SELECT ${summaryColumns} FROM incidents
       WHERE post_id = ? AND threat_type = ? AND id <> ? AND status NOT IN ('DUPLICATE','CLOSED')
         AND observed_at BETWEEN ? AND ? ORDER BY seq DESC LIMIT 200`),
-    addHistory: db.prepare(`INSERT INTO case_history (incident_id, actor_id, event, from_status, to_status, version, note, at)
-      VALUES (@incident_id, @actor_id, @event, @from_status, @to_status, @version, @note, @at)`),
-    history: db.prepare(`SELECT h.event, h.from_status AS fromStatus, h.to_status AS toStatus,
-        h.version, h.note, h.at, u.name AS actor, u.role AS actorRole
-      FROM case_history h JOIN users u ON u.id = h.actor_id WHERE incident_id = ? ORDER BY h.id`),
+    addHistory: db.prepare(`INSERT INTO case_history
+      (incident_id, actor_id, actor_name, actor_role, event, from_status, to_status, version, note, at)
+      VALUES (@incident_id, @actor_id, @actor_name, @actor_role, @event, @from_status, @to_status, @version, @note, @at)`),
+    history: db.prepare(`SELECT event, from_status AS fromStatus, to_status AS toStatus, version, note, at,
+        actor_name AS actor, actor_role AS actorRole
+      FROM case_history WHERE incident_id = ? ORDER BY id`),
     insertPhoto: db.prepare(`INSERT INTO photos (id, incident_id, uploader_id, stored_name, mime_type, size_bytes, created_at)
       VALUES (@id, @incident_id, @uploader_id, @stored_name, @mime_type, @size_bytes, @created_at)`),
     photos: db.prepare(`SELECT id, mime_type AS mimeType, size_bytes AS sizeBytes, created_at AS createdAt
       FROM photos WHERE incident_id = ? ORDER BY created_at`),
     findPhoto: db.prepare('SELECT * FROM photos WHERE incident_id = ? AND id = ?'),
-    reporter: db.prepare('SELECT id, name, role, contact FROM users WHERE id = ?'),
-    activeAssignment: db.prepare(`SELECT a.*, u.name AS ranger_name FROM assignments a
-      JOIN users u ON u.id = a.ranger_id WHERE incident_id = ? AND revoked = 0`),
+    countsForPost: db.prepare(`SELECT status, threat_type, location_flag, COUNT(*) AS n FROM incidents
+      WHERE post_id = ? GROUP BY status, threat_type, location_flag`),
   };
 
   return {
     insert: (incident) => q.insert.run(incident),
     findById: (id) => q.findById.get(id),
-    findSector: (id) => q.findSector.get(id),
 
     // Optimistic concurrency: only succeeds if nobody changed the case since `expectedVersion`.
     updateStatus: (id, expectedVersion, status, updatedAt, extra = {}) => q.updateStatus.run({
       id, expectedVersion, status, updatedAt, outcome: null, duplicateOf: null,
       confirmedLatitude: null, confirmedLongitude: null, ...extra,
     }).changes === 1,
+    setAssignment: (incidentId, a) => q.setAssignment.run({ incidentId, findings: null, ...a }),
 
     // Keyset pagination, newest first: afterSeq is the seq of the last row the client has seen.
     listForPost: (postId, filters, afterSeq, limit) => q.listForPost.all({
@@ -73,8 +76,15 @@ function incidentRepository(db) {
     insertPhoto: (photo) => q.insertPhoto.run(photo),
     photos: (incidentId) => q.photos.all(incidentId),
     findPhoto: (incidentId, photoId) => q.findPhoto.get(incidentId, photoId),
-    reporter: (id) => q.reporter.get(id),
-    activeAssignment: (incidentId) => q.activeAssignment.get(incidentId),
+    countsForPost: (postId) => q.countsForPost.all(postId),
+
+    // The case's current assignment, from the copy on the incident row, in the shape access.js expects.
+    activeAssignment(incidentOrId) {
+      const i = typeof incidentOrId === 'string' ? q.findById.get(incidentOrId) : incidentOrId;
+      if (!i || !i.assignment_id) return undefined;
+      return { id: i.assignment_id, ranger_id: i.assigned_ranger_id, ranger_name: i.assigned_ranger_name,
+        status: i.assignment_status, findings: i.assignment_findings };
+    },
   };
 }
 

@@ -1,6 +1,6 @@
 # ADR-0001: Shared modular monolith backend with one REST API
 
-- **Status:** Accepted (Milestone 2)
+- **Status:** Accepted (Milestone 2). Refined by [ADR-0008](0008-module-boundaries-and-shared-database.md) (module boundaries and checks)
 - **Date:** 2026-12-13
 - **Deciders:** Group 17
 

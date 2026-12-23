@@ -9,7 +9,7 @@ mobile data. All data in this repository is synthetic.
 
 | Client | Users | Status |
 |---|---|---|
-| **Supervisor web dashboard** (`web/`) | Supervisors at a ranger post | Building now |
+| **Web app** (`web/`) | Supervisors, rangers, local users and admins: one sign-in page, each role gets its own page | Building now |
 | Android app (later) | Members of the public and rangers | Planned |
 | Shared REST API (`backend/`) | Both clients | Building now |
 
@@ -17,22 +17,25 @@ mobile data. All data in this repository is synthetic.
 
 ```
  ┌──────────────────────┐        ┌──────────────────────┐
- │ Supervisor dashboard │        │ Android app (later)  │
+ │ Web app              │        │ Android app (later)  │
  │ HTML + CSS + JS      │        │ Kotlin, offline-first│
  └──────────┬───────────┘        └──────────┬───────────┘
             │  HTTPS, JSON, /api/v1          │
             └───────────────┬────────────────┘
-                 ┌──────────▼───────────┐
-                 │  Backend: modular    │  identity · incidents ·
-                 │  monolith (Node.js)  │  investigations · sync
-                 └──────────┬───────────┘
-                 ┌──────────▼───────────┐
-                 │ Database (SQLite now,│
-                 │ PostgreSQL later)    │
-                 └──────────────────────┘
+ ┌──────────────────────────▼──────────────────────────────┐
+ │  GFS backend :3000   one Node.js process (Express)      │
+ │  ┌──────────┐ ┌──────┐ ┌──────┐ ┌──────────┐ ┌───────┐  │
+ │  │ identity │ │ news │ │ sync │ │incidents │ │investi│  │  modules, each with
+ │  │          │ │      │ │      │ │          │ │gations│  │  routes / service /
+ │  └──────────┘ └──────┘ └──────┘ └──────────┘ └───────┘  │  repository and a
+ └──────────────────────────┬──────────────────────────────┘  public api
+                     ┌──────▼──────┐
+                     │   gfs.db    │  one shared SQLite database;
+                     └─────────────┘  each module owns its own tables
 ```
 
-Why this shape: [ADR-001](docs/adr/0001-modular-monolith.md). The full description, with C4 diagrams, is
+Why this shape: [ADR-0001](docs/adr/0001-modular-monolith.md) (a shared modular monolith) and
+[ADR-0008](docs/adr/0008-module-boundaries-and-shared-database.md) (module boundaries, one database, checked by tests). The full description, with C4 diagrams, is
 in [docs/architecture.md](docs/architecture.md).
 
 ## Documentation
@@ -50,7 +53,7 @@ Start here, in this order:
 ## Repository layout
 
 ```
-backend/     REST API (Node.js + Express + SQLite), one folder per module
+backend/     Shared REST API: modular monolith (Node.js + Express + SQLite), one folder per module
 web/         Supervisor dashboard (plain HTML/CSS/JS, ES modules, no build step)
 docs/        Architecture, ADRs, API contract, guides
 .github/     CI workflow and pull request template

@@ -2,10 +2,10 @@ const fs = require('fs');
 const path = require('path');
 
 /**
- * Where photo bytes live. The incident service depends on this small interface:
+ * Where photo bytes live. The incidents module depends on this small interface:
  *   PhotoStore: { save(name, buffer), pathOf(name) }
  * Today it is a private folder on disk. For deployment, an object-storage version with the same two
- * methods can replace it in app.js without changing the service (Open/Closed, Dependency Inversion).
+ * methods can replace it in index.js without changing the service (Open/Closed, Dependency Inversion).
  */
 function localDiskPhotoStore(dir) {
   fs.mkdirSync(dir, { recursive: true });

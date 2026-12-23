@@ -1,22 +1,38 @@
 const path = require('path');
 
+/**
+ * Settings for the GFS backend: ONE Node.js process and ONE database (modular monolith, ADR-0008).
+ *
+ *   Module           Tables it owns (all in data/gfs.db)
+ *   identity         users, posts, sectors
+ *   incidents        incidents, case_history, photos
+ *   investigations   assignments
+ *   sync             change_log
+ *   news             news
+ *   (shared)         idempotency_keys
+ */
+const DEV_JWT_SECRET = 'dev-only-secret-change-me';
+
 function loadConfig(overrides = {}) {
+  const env = process.env;
+  const production = env.NODE_ENV === 'production';
+  const dataDir = env.DATA_DIR || path.join(__dirname, '..', 'data');
   const config = {
-    port: Number(process.env.PORT) || 3000,
-    dbFile: process.env.DB_FILE || path.join(__dirname, '..', 'data', 'gfs.db'),
-    uploadDir: process.env.UPLOAD_DIR || path.join(__dirname, '..', 'data', 'uploads'),
-    jwtSecret: process.env.JWT_SECRET || 'dev-only-secret-change-me',
-    tokenTtlSeconds: Number(process.env.TOKEN_TTL_SECONDS) || 3600,
+    port: Number(env.PORT) || 3000,
+    dbFile: env.DB_FILE || path.join(dataDir, 'gfs.db'),
+    uploadDir: env.UPLOAD_DIR || path.join(dataDir, 'uploads'),
+    jwtSecret: env.JWT_SECRET || DEV_JWT_SECRET,
+    tokenTtlSeconds: Number(env.TOKEN_TTL_SECONDS) || 3600,
     maxPhotoBytes: 5 * 1024 * 1024,
-    production: process.env.NODE_ENV === 'production',
+    production,
     // Production serves the bundled dashboard (web/dist, made by `npm run build` in web/, Q1);
     // development serves the source modules so edits show up on refresh with no build step.
-    webDir: process.env.WEB_DIR || path.join(__dirname, '..', '..', 'web', process.env.NODE_ENV === 'production' ? 'dist' : ''),
+    webDir: env.WEB_DIR || path.join(__dirname, '..', '..', 'web', production ? 'dist' : ''),
+    seed: env.SEED !== 'false',
     ...overrides,
   };
-  if (process.env.NODE_ENV === 'production' && config.jwtSecret === 'dev-only-secret-change-me') {
-    throw new Error('Set JWT_SECRET in production.');
-  }
+  if (production && config.jwtSecret === DEV_JWT_SECRET) throw new Error('Set JWT_SECRET in production.');
   return config;
 }
+
 module.exports = { loadConfig };

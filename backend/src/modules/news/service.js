@@ -7,7 +7,7 @@ const CATEGORIES = ['MINING', 'LANDS', 'FORESTS', 'COMMUNITIES'];
 /**
  * News for the public homepage (ADR-0006): galamsey, lands and natural resources, forests, communities.
  * Anyone may read; only admins write (checked in routes.js).
- * Dependencies (injected by app.js): news repository.
+ * Dependencies (injected by index.js): news repository.
  */
 function newsService({ news }) {
   return {
@@ -20,6 +20,13 @@ function newsService({ news }) {
         items: items.map(toArticle),
         nextCursor: rows.length > size ? encodeCursor(items[items.length - 1].seq) : null,
       };
+    },
+
+    // One article, for a shareable link to it.
+    get(id) {
+      const article = news.findById(id);
+      if (!article) throw notFound('News article not found.');
+      return toArticle(article);
     },
 
     create(admin, body) {

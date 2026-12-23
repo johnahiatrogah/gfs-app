@@ -2,10 +2,10 @@ const os = require('os');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { after } = require('node:test');
 const request = require('supertest');
-const { openDatabase } = require('../../src/db/connection');
-const { seed } = require('../../src/db/seed');
-const { createApp } = require('../../src/app');
+const { openDatabase } = require('../../src/shared/db');
+const { createApp, seedAll, SCHEMAS } = require('../../src/app');
 const { loadConfig } = require('../../src/config');
 
 const ACCOUNTS = {
@@ -13,11 +13,25 @@ const ACCOUNTS = {
   sup: 'supervisor.atewa@gfs.test', supBia: 'supervisor.bia@gfs.test', admin: 'admin@gfs.test',
 };
 
+// Every database a test file opens is closed when that file finishes.
+const open = [];
+after(() => open.forEach((db) => db.close()));
+
+/**
+ * The whole backend (every module, one in-memory database) with demo data, and the demo accounts
+ * signed in. `app` is the Express app: tests call the API exactly as the phone and dashboard do.
+ * `system.db` and `system.modules` let a test look inside.
+ */
 async function setup() {
-  const db = openDatabase(':memory:');
-  seed(db);
   const uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gfs-'));
-  const app = createApp(db, loadConfig({ uploadDir, jwtSecret: 'test-secret', maxPhotoBytes: 1024 }));
+  const config = loadConfig({ dbFile: ':memory:', uploadDir, jwtSecret: 'test-secret', maxPhotoBytes: 1024 });
+  const db = openDatabase(config.dbFile, SCHEMAS);
+  seedAll(db);
+  const { app, modules } = createApp(db, config);
+  open.push(db);
+
+  const system = { db, modules, config };
+
   const tokens = {};
   for (const [name, email] of Object.entries(ACCOUNTS)) {
     const res = await request(app).post('/api/v1/auth/login').send({ email, password: 'Passw0rd!' });
@@ -28,7 +42,7 @@ async function setup() {
     post: (url, k = crypto.randomUUID()) => request(app).post(url).set('Authorization', tokens[who]).set('Idempotency-Key', k),
     patch: (url, k = crypto.randomUUID()) => request(app).patch(url).set('Authorization', tokens[who]).set('Idempotency-Key', k),
   });
-  return { app, db, tokens, as };
+  return { app, system, tokens, as };
 }
 
 const report = (extra = {}) => ({ threatType: 'MINING', description: 'Fresh excavation beside a forest track',

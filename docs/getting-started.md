@@ -58,6 +58,10 @@ cd backend
 npm start
 ```
 
+This one command starts the whole backend: one Node process (a modular monolith, ADR-0008) with one
+database file, `backend/data/gfs.db`. It serves the API and the web app on port 3000. Press `Ctrl+C` to
+stop it.
+
 Open <http://localhost:3000/>. You see the public homepage with the latest news. Click **Sign in** at the
 top right and use one of these accounts:
 
@@ -80,8 +84,8 @@ cd backend
 npm run demo-data
 ```
 
-You can also press `F5` in VS Code and pick **Run backend**: this starts the server with the debugger
-attached, so breakpoints in `backend/src` work.
+You can also press `F5` in VS Code and pick **Run backend**: this starts the backend with the debugger
+attached, so breakpoints anywhere in `backend/src` work.
 
 ### Production mode (what Q1 is measured on)
 
@@ -131,8 +135,8 @@ Then open a pull request on GitHub. The rules are in [CONTRIBUTING.md](../CONTRI
 | `npm install` shows `gyp ERR!` | You are on an old branch that still used `better-sqlite3`. Run `git pull`, delete the `backend/node_modules` folder, and run `npm install` again. |
 | `No such built-in module: node:sqlite` | Your Node.js is older than 22.5. Install the current LTS from nodejs.org. |
 | `npm start` fails in PowerShell with "running scripts is disabled" | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then try again. |
-| `EADDRINUSE: address already in use :::3000` | Another server is running. Stop it (`Ctrl+C` in its terminal), or use another port: in PowerShell `$env:PORT = "3001"` then `npm start`. |
+| `EADDRINUSE: address already in use` | Another copy of the backend is running on port 3000. Stop it (`Ctrl+C` in its terminal), or use another port: in PowerShell `$env:PORT = "8080"` then `npm start`. |
 | Signed in but list says "Your session expired" | The token lasts 1 hour. Sign in again. |
 | The page still looks old after switching branches | Stop the server (`Ctrl+C`), run `git branch --show-current` to check the branch, start it again, then press `Ctrl+F5` in the browser. |
 | The page shows old data or the yellow offline banner when you are online | The browser saved a copy for offline use (ADR-0007). Press `Ctrl+F5`. To reset fully: `F12` → **Application** → **Storage** → **Clear site data**. |
-| Want a clean database | Stop the server and delete the `backend/data` folder. It is recreated on the next start. |
+| Want a clean database | Stop the server and delete the `backend/data` folder. `gfs.db` is recreated with the demo accounts on the next start; run `npm run demo-data` again. Other `.db` files in that folder are not used. |

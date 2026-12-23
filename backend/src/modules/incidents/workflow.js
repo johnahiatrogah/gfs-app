@@ -1,4 +1,7 @@
 // Case status rules (M1 slide 6, M2 section 8.2). Kept on the server so Android and web obey the same rules.
+// The incidents module owns the case record, so it enforces these rules on every status change, whichever
+// module asks for the change. The investigations module decides WHEN to ask.
+
 //
 //   REPORTED --ASSIGN--> ASSIGNED --START--> IN_PROGRESS --SUBMIT_FINDINGS--> FINDINGS_SUBMITTED --CLOSE--> CLOSED
 //      |  \                 ^  |  (reassign)
@@ -12,8 +15,6 @@ const TRANSITIONS = {
   SUBMIT_FINDINGS: { from: ['IN_PROGRESS'], to: 'FINDINGS_SUBMITTED', role: 'RANGER' },
 };
 
-const ACTION_FOR_STATUS = { IN_PROGRESS: 'START', FINDINGS_SUBMITTED: 'SUBMIT_FINDINGS' };
-
 // A tip that was never investigated can only be dismissed; an investigated one is confirmed or not.
 const OUTCOMES_FROM = { REPORTED: ['DISMISSED'], FINDINGS_SUBMITTED: ['CONFIRMED', 'NOT_CONFIRMED'] };
 
@@ -22,4 +23,4 @@ function canTransition(action, fromStatus) {
   return !!t && t.from.includes(fromStatus);
 }
 
-module.exports = { TRANSITIONS, ACTION_FOR_STATUS, OUTCOMES_FROM, canTransition };
+module.exports = { TRANSITIONS, OUTCOMES_FROM, canTransition };

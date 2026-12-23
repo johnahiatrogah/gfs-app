@@ -1,32 +1,19 @@
 const { test, before } = require('node:test');
 const assert = require('node:assert/strict');
-const os = require('os');
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 const request = require('supertest');
-const { openDatabase } = require('../../src/db/connection');
-const { seed } = require('../../src/db/seed');
-const { createApp } = require('../../src/app');
-const { loadConfig } = require('../../src/config');
+const { setup } = require('./helpers');
 
 let app;
-const tokens = {};
+let tokens;
 const key = () => crypto.randomUUID();
 const report = (extra = {}) => ({ threatType: 'MINING', locationAccuracyM: 15, description: 'Fresh excavation beside a forest track', latitude: 6.193,
   longitude: -1.245, observedAt: '2026-12-09T10:30:00Z', ...extra });
 
+// The whole backend (every module, one in-memory database) runs for these tests; see helpers.js.
 before(async () => {
-  const db = openDatabase(':memory:');
-  seed(db);
-  const uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gfs-'));
-  app = createApp(db, loadConfig({ uploadDir, jwtSecret: 'test-secret', maxPhotoBytes: 1024 }));
-  for (const [name, email] of Object.entries({ kofi: 'kofi@gfs.test', ama: 'ama@gfs.test', esi: 'esi@gfs.test',
-    sup: 'supervisor.atewa@gfs.test', supBia: 'supervisor.bia@gfs.test', admin: 'admin@gfs.test' })) {
-    const res = await request(app).post('/api/v1/auth/login').send({ email, password: 'Passw0rd!' });
-    assert.equal(res.status, 200);
-    tokens[name] = `Bearer ${res.body.accessToken}`;
-  }
+  ({ app, tokens } = await setup());
+  for (const name of ['kofi', 'ama', 'esi', 'sup', 'supBia', 'admin']) assert.ok(tokens[name] !== 'Bearer undefined');
 });
 
 const as = (who) => ({

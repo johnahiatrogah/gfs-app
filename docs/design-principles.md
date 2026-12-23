@@ -17,7 +17,7 @@ point at real examples in the defence and follow the same patterns when adding f
 
 ### S: Single Responsibility
 
-Each module has three layers, and each layer has one job (see [architecture §5](architecture.md#5-layers-inside-each-module)):
+Each module has three layers, and each layer has one job (see [architecture §4](architecture.md#inside-one-module)):
 
 | File | Its one job | It must not |
 |---|---|---|
@@ -38,14 +38,14 @@ one file.
 
 ### O: Open/Closed
 
-- **Workflow as data.** [`investigations/workflow.js`](../backend/src/modules/investigations/workflow.js)
-  is a table of allowed status moves. `advanceCase()` in the service reads the table and never
+- **Workflow as data.** [`incidents/workflow.js`](../backend/src/modules/incidents/workflow.js)
+  is a table of allowed status moves. `applyTransition()` in the service reads the table and never
   mentions a specific status. A new step (for example `ESCALATE`) is a new row, not a new `if`.
 - **Review actions as a map (Strategy pattern).** `REVIEW_ACTIONS` in
   [`investigations/service.js`](../backend/src/modules/investigations/service.js) has one function per
   supervisor decision (`DUPLICATE`, `CLOSED`). `review()` looks the action up and runs it; adding one
   does not change `review()`.
-- **Sync record types.** `STATE_OF` in [`sync/service.js`](../backend/src/modules/sync/service.js) maps
+- **Sync record types.** `stateOf` in [`sync/service.js`](../backend/src/modules/sync/service.js) maps
   each record type to the function that builds its state.
 
 ### L: Liskov Substitution
@@ -55,8 +55,10 @@ Any object with the same methods and the same behaviour can replace another:
 - [`test/fakes/inMemoryUsers.js`](../backend/test/fakes/inMemoryUsers.js) replaces the SQLite identity
   repository, bcrypt and JWT. The identity service runs unchanged on them in
   [`test/unit/identity.service.test.js`](../backend/test/unit/identity.service.test.js).
-- `noTransactions` in [`shared/transaction.js`](../backend/src/shared/transaction.js) can replace the
-  SQLite transaction runner in unit tests.
+- `{ inTransaction: (fn) => fn }` can replace the SQLite transaction runner in unit tests.
+- Another module's public api (for example `identity: { sector, user }` in
+  [`incidents/index.js`](../backend/src/modules/incidents/index.js)) can be replaced by an object
+  that returns fixed answers, so a module's service can be tested without the other modules.
 
 The rule to keep: a fake must behave like the real thing (for example, `findByEmail` is
 case-insensitive in both). A fake that behaves differently breaks substitution and gives false
@@ -64,10 +66,11 @@ confidence.
 
 ### I: Interface Segregation
 
-- Each route file receives only what it uses: `syncRoutes({ sync, authenticate })` cannot reach the
-  identity service.
-- The auth middleware needs one function to find a user, so [`app.js`](../backend/src/app.js) passes
-  `users.findById`, not the whole repository.
+- Each route file receives only what it uses: `syncRoutes({ sync })` cannot reach the identity module.
+- Each module exposes a small public `api`, not its whole service: identity offers `user`, `sector` and
+  `rangersAtPost`; the password and token functions stay inside the module.
+- The token check needs one function to find a user, so [`app.js`](../backend/src/app.js) passes
+  `identity.api` (whose `user(id)` is all it calls) to [`shared/auth.js`](../backend/src/shared/auth.js).
 - Services list their dependencies at the top of the file in a comment, so you can see the "interface"
   they expect.
 
@@ -77,15 +80,17 @@ The business rules do not import infrastructure libraries. They receive small in
 
 | Service needs | Interface | Real implementation | Where it is chosen |
 |---|---|---|---|
-| Check passwords | `{ hash, verify }` | bcrypt, [`shared/security.js`](../backend/src/shared/security.js) | [`app.js`](../backend/src/app.js) |
-| Issue tokens | `{ issue, verify }` | JWT, [`shared/security.js`](../backend/src/shared/security.js) | `app.js` |
-| Save photos | `{ save, pathOf }` | local disk, [`photoStore.js`](../backend/src/modules/incidents/photoStore.js) | `app.js` |
-| All-or-nothing writes | `{ inTransaction }` | SQLite, [`shared/transaction.js`](../backend/src/shared/transaction.js) | `app.js` |
-| Remember retried writes | `{ find, save }` | SQLite, [`shared/idempotency.js`](../backend/src/shared/idempotency.js) | `app.js` |
+| Check passwords | `{ hash, verify }` | bcrypt, [`identity/security.js`](../backend/src/modules/identity/security.js) | [`identity/index.js`](../backend/src/modules/identity/index.js) |
+| Issue tokens | `{ issue, verify }` | JWT, [`identity/security.js`](../backend/src/modules/identity/security.js) | `identity/index.js` |
+| Save photos | `{ save, pathOf }` | local disk, [`photoStore.js`](../backend/src/modules/incidents/photoStore.js) | `incidents/index.js` |
+| All-or-nothing writes | `{ inTransaction }` | SQLite, [`shared/db.js`](../backend/src/shared/db.js) | [`app.js`](../backend/src/app.js) |
+| Remember retried writes | `{ find, reserve, complete, release }` | SQLite, [`shared/idempotency.js`](../backend/src/shared/idempotency.js) | `app.js` |
+| Use another module | its public `api` | that module's `index.js` | `app.js` passes `modules` to each module |
 
-[`backend/src/app.js`](../backend/src/app.js) is the **composition root**: the only file that picks the
-real implementations and connects them. Moving to PostgreSQL or object storage changes that file and
-the new adapter, nothing else ([ADR-0004](adr/0004-layers-and-dependency-injection.md)).
+[`app.js`](../backend/src/app.js) is the **composition root**: the only file that creates the modules and
+connects them, and each module's `index.js` picks the real implementations for that module. Moving to
+PostgreSQL or object storage changes the adapter and where it is chosen, nothing else
+([ADR-0004](adr/0004-layers-and-dependency-injection.md)).
 
 ### Other patterns used
 
@@ -97,6 +102,11 @@ the new adapter, nothing else ([ADR-0004](adr/0004-layers-and-dependency-injecti
 | Optimistic concurrency | `expectedVersion` + `updateStatus(... WHERE version = ?)` | Two supervisors cannot overwrite each other |
 | Idempotency key | [`shared/idempotency.js`](../backend/src/shared/idempotency.js) | Q3: a retried request is applied once |
 | Keyset pagination | `listForPost` in the incident repository | Q1: fast, stable pages |
+| Modular monolith | [`app.js`](../backend/src/app.js), each `modules/<name>/index.js` | One process and one database, split into modules with a public `api` each (ADR-0008) |
+| Facade | each module's `api` in its `index.js` | Other modules see a few functions, not the module's service, repository or tables |
+| Table ownership | each `modules/<name>/schema.sql`, checked by [`architecture.test.js`](../backend/test/api/architecture.test.js) | A module can change its tables without breaking the others, even in one shared database |
+| Unit of work | `commitAssignment`, `commitProgress`, `commitReview` in [`investigations/service.js`](../backend/src/modules/investigations/service.js) | Q3: a write across modules (status, assignment, sync feed) commits all at once or not at all |
+| Middleware | [`shared/auth.js`](../backend/src/shared/auth.js) | Check tokens once for every request, then role guards per route (Q5) |
 
 ## Web dashboard
 
@@ -149,7 +159,10 @@ the rules.
 
 1. Which module does it belong to? Put rules in its service, SQL in its repository, HTTP in its routes.
 2. Does the service need something new (an email sender, a map service)? Define the small interface it
-   needs, write the adapter in `shared/` or the module, and inject it from `app.js`.
+   needs, write the adapter in `shared/` or the module, and inject it from the module's `index.js`.
+   If it needs data from another module, call that module's public `api` (add a function there if
+   needed). Never query its tables or `require()` its files: `architecture.test.js` will fail.
+
 3. Is it a new case status or supervisor action? Add a row to `workflow.js` and an entry to
    `REVIEW_ACTIONS`, and update the state diagram in `architecture.md`.
 4. Is it a new dashboard screen? Write a view with `show({ params, query })` and register its route in `main.js`.

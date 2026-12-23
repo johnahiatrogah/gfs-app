@@ -1,6 +1,6 @@
 # ADR-0004: Routes, service, repository layers wired in one composition root
 
-- **Status:** Accepted
+- **Status:** Accepted. Since [ADR-0008](0008-module-boundaries-and-shared-database.md) the composition root is `backend/src/app.js`, and each module's `backend/src/modules/<name>/index.js` builds that module.
 - **Date:** 2026-12-15
 - **Deciders:** Group 17
 

@@ -11,6 +11,14 @@ function toSummary(r) {
   };
 }
 
+// Rangers never learn who a public reporter is, not even from the history (Q5).
+function toHistory(user, incident, history) {
+  const showReporter = canSeeReporterIdentity(user) || incident.reporter_id === user.id;
+  return history
+    .map((h) => (!showReporter && h.actorRole === 'PUBLIC' ? { ...h, actor: 'Member of the public' } : h))
+    .map(({ actorRole, ...h }) => h);
+}
+
 function toCaseView(user, i, assignment, history, photos, reporter) {
   const showReporter = canSeeReporterIdentity(user) || i.reporter_id === user.id;
   return {
@@ -21,17 +29,16 @@ function toCaseView(user, i, assignment, history, photos, reporter) {
     observedAt: i.observed_at, createdAt: i.created_at, updatedAt: i.updated_at,
     outcome: i.outcome, duplicateOf: i.duplicate_of, postId: i.post_id,
     source: i.reporter_role,
-    reporter: showReporter ? { id: reporter.id, name: reporter.name, contact: reporter.contact } : null,
+    reporter: showReporter
+      ? { id: i.reporter_id, name: reporter ? reporter.name : 'Unknown account', contact: reporter ? reporter.contact : null }
+      : null,
     assignment: assignment
       ? { id: assignment.id, rangerId: assignment.ranger_id, rangerName: assignment.ranger_name,
         status: assignment.status, findings: assignment.findings }
       : null,
     photos,
-    // Rangers never learn who a public reporter is, not even from the history (Q5).
-    history: history
-      .map((h) => (!showReporter && h.actorRole === 'PUBLIC' ? { ...h, actor: 'Member of the public' } : h))
-      .map(({ actorRole, ...h }) => h),
+    history: toHistory(user, i, history),
   };
 }
 
-module.exports = { toSummary, toCaseView };
+module.exports = { toSummary, toCaseView, toHistory };

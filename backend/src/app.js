@@ -1,79 +1,55 @@
 const express = require('express');
 const compression = require('compression');
-const { authenticate } = require('./shared/auth');
+const { identify } = require('./shared/auth');
 const { errorHandler, notFound } = require('./shared/errors');
-const { changeFeed } = require('./shared/changeFeed');
 const { idempotency, idempotencyRepository } = require('./shared/idempotency');
-const { sqliteTransactions } = require('./shared/transaction');
-const { bcryptPasswordHasher, jwtTokenIssuer } = require('./shared/security');
-const { identityRepository } = require('./modules/identity/repository');
-const { identityService } = require('./modules/identity/service');
-const { identityRoutes } = require('./modules/identity/routes');
-const { incidentRepository } = require('./modules/incidents/repository');
-const { incidentService } = require('./modules/incidents/service');
-const { incidentRoutes } = require('./modules/incidents/routes');
-const { localDiskPhotoStore } = require('./modules/incidents/photoStore');
-const { assignmentRepository } = require('./modules/investigations/repository');
-const { investigationService } = require('./modules/investigations/service');
-const { investigationRoutes } = require('./modules/investigations/routes');
-const { syncService } = require('./modules/sync/service');
-const { syncRoutes } = require('./modules/sync/routes');
-const { newsRepository } = require('./modules/news/repository');
-const { newsService } = require('./modules/news/service');
-const { newsRoutes } = require('./modules/news/routes');
-
+const { jwtTokenIssuer } = require('./modules/identity/security');
 
 /**
- * Composition root (ADR-0004). The ONLY place that creates concrete objects and connects them.
+ * The modules of the GFS backend (ADR-0008), in the order they are created.
+ * A module may use the public API of a module listed BEFORE it, at any time. sync is listed before
+ * incidents and investigations because they record changes into its feed; sync reads their records
+ * back only when a ranger pulls, through the `modules` registry, so there is no start-up cycle.
+ */
+const MODULES = ['identity', 'news', 'sync', 'incidents', 'investigations'].map((name) => require(`./modules/${name}`));
+
+// Every module's schema.sql, applied to the one shared database by server.js and the tests.
+const SCHEMAS = MODULES.map((m) => m.schema);
+
+/**
+ * Composition root (ADR-0004): the ONLY place that creates the modules and connects them.
  *
- *   1. Infrastructure: repositories (SQL), security adapters, photo storage, transactions.
- *   2. Services: business rules, each given exactly the dependencies it needs.
- *   3. Routes: HTTP adapters, each given its service and the shared middleware.
+ * Each module's index.js exports { name, schema, seed?, create(context) } and create() returns:
+ *   api     its public interface: plain functions the other modules may call (in the same process)
+ *   routes  its Express router for /api/v1
  *
- * To swap SQLite for PostgreSQL, or bcrypt for argon2, change step 1 only.
+ * Rules that keep the monolith modular (checked by test/api/architecture.test.js):
+ *   - a module's SQL touches only the tables in its own schema.sql
+ *   - a module never require()s files from another module's folder; it gets their api via `modules`
  */
 function createApp(db, config) {
-  // 1. Infrastructure
-  const users = identityRepository(db);
-  const incidents = incidentRepository(db);
-  const assignments = assignmentRepository(db);
-  const feed = changeFeed(db);
-  const newsArticles = newsRepository(db);
-  const transactions = sqliteTransactions(db);
-  const hasher = bcryptPasswordHasher();
   const tokens = jwtTokenIssuer(config.jwtSecret, config.tokenTtlSeconds);
-  const photos = localDiskPhotoStore(config.uploadDir);
-
-  // 2. Services
-  const services = {
-    identity: identityService({ users, hasher, tokens }),
-    incidents: incidentService({ incidents, feed, photos, transactions }),
-    investigations: investigationService({ incidents, assignments, users, feed, transactions }),
-    sync: syncService({ incidents, assignments, feed }),
-    news: newsService({ news: newsArticles }),
-  };
-
-  // 3. HTTP
-  const http = {
-    ...services,
-    authenticate: authenticate(tokens, users.findById),
+  const shared = {
+    tokens,
     idempotent: idempotency(idempotencyRepository(db)),
-    maxPhotoBytes: config.maxPhotoBytes,
+    transactions: { inTransaction: (fn) => db.transaction(fn) },
   };
+  const modules = {};
+  for (const m of MODULES) modules[m.name] = m.create({ db, config, shared, modules });
 
   const app = express();
   app.disable('x-powered-by');
   app.use(compression()); // every kilobyte costs the user money (data budget)
-  app.use(express.json({ limit: '32kb' }));
 
-  app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+  app.get('/health', (_req, res) => {
+    db.prepare('SELECT 1').get(); // throws (500) if the database is not usable
+    res.json({ status: 'ok', modules: Object.keys(modules) });
+  });
 
   const api = express.Router();
-  api.use(identityRoutes(http));
-  api.use(incidentRoutes(http));
-  api.use(investigationRoutes(http));
-  api.use(syncRoutes(http));
-  api.use(newsRoutes(http));
+  api.use(express.json({ limit: '32kb' }));
+  api.use(identify({ tokens, users: modules.identity.api }));
+  for (const m of MODULES) api.use(modules[m.name].routes);
   api.use((_req, _res, next) => next(notFound('No such endpoint.')));
   app.use('/api/v1', api);
 
@@ -82,7 +58,12 @@ function createApp(db, config) {
   // or it keeps running old code after you switch branches or edit a file.
   app.use(express.static(config.webDir, { maxAge: config.production ? '1h' : 0, index: 'index.html' }));
   app.use(errorHandler);
-  return app;
+  return { app, modules };
 }
 
-module.exports = { createApp };
+// Demo data from every module that has some. Returns true if anything was added.
+function seedAll(db) {
+  return MODULES.filter((m) => m.seed).map((m) => m.seed(db)).some(Boolean);
+}
+
+module.exports = { createApp, seedAll, SCHEMAS, MODULES };

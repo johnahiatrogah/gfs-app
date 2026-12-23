@@ -1,10 +1,10 @@
 const crypto = require('crypto');
 const express = require('express');
 const multer = require('multer');
-const { requireRole } = require('../../shared/auth');
+const { authenticate, requireRole } = require('../../shared/auth');
 
 // HTTP adapter for the incidents module. Role checks happen here; case-level checks happen in the service.
-function incidentRoutes({ incidents, authenticate, idempotent, maxPhotoBytes }) {
+function incidentRoutes({ incidents, idempotent, maxPhotoBytes }) {
   const r = express.Router();
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: maxPhotoBytes, files: 1 } });
   const hashFile = (req, _res, next) => {
@@ -21,6 +21,18 @@ function incidentRoutes({ incidents, authenticate, idempotent, maxPhotoBytes }) 
   r.get('/me/reports', authenticate, requireRole('PUBLIC', 'RANGER'),
     (req, res) => res.json(incidents.listOwn(req.user, req.query)));
 
+  // Before /incidents/:id, so "stats" is not read as an incident id.
+  r.get('/incidents/stats', authenticate, requireRole('SUPERVISOR'), (req, res) => res.json(incidents.stats(req.user)));
+
+  r.get('/me/reports/:id', authenticate, requireRole('PUBLIC', 'RANGER'),
+    (req, res) => res.json(incidents.ownReport(req.user, req.params.id)));
+
+  r.get('/incidents/:id/history', authenticate, requireRole('RANGER', 'SUPERVISOR'),
+    (req, res) => res.json(incidents.history(req.user, req.params.id)));
+
+  r.get('/incidents/:id/photos', authenticate, requireRole('RANGER', 'SUPERVISOR'),
+    (req, res) => res.json(incidents.photoList(req.user, req.params.id)));
+
   r.get('/incidents/:id/possible-duplicates', authenticate, requireRole('SUPERVISOR'),
     (req, res) => res.json(incidents.possibleDuplicates(req.user, req.params.id)));
 
@@ -30,6 +42,7 @@ function incidentRoutes({ incidents, authenticate, idempotent, maxPhotoBytes }) 
   r.post('/incidents/:id/photos', authenticate, requireRole('RANGER', 'PUBLIC'), upload.single('photo'), hashFile,
     idempotent('UPLOAD_PHOTO'),
     (req, res) => res.status(201).json(incidents.addPhoto(req.user, req.params.id, req.file)));
+
 
   r.get('/incidents/:id/photos/:photoId', authenticate, requireRole('RANGER', 'SUPERVISOR'), (req, res) => {
     const file = incidents.photoFile(req.user, req.params.id, req.params.photoId);

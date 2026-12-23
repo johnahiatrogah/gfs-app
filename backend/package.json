@@ -1,7 +1,7 @@
 {
   "name": "gfs-backend",
   "version": "1.0.0",
-  "description": "GFS App backend: modular monolith REST API (ADR-0001)",
+  "description": "GFS App backend: modular monolith, one process and one shared database (ADR-0008)",
   "main": "src/server.js",
   "scripts": {
     "start": "node --experimental-sqlite --disable-warning=ExperimentalWarning src/server.js",

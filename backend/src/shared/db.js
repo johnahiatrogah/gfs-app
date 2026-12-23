@@ -3,32 +3,26 @@ const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
 
 /**
- * Opens the database with Node's built-in SQLite (node:sqlite), so `npm install` needs no C++ build
- * tools on Windows, macOS or Linux.
+ * Opens THE database of the GFS backend with Node's built-in SQLite (node:sqlite), so `npm install`
+ * needs no C++ build tools on Windows, macOS or Linux (no node-gyp).
+ *
+ * One shared database (ADR-0008): every module's schema.sql is applied to the same file. Each module
+ * still owns its tables: only that module's repository writes SQL for them, and other modules ask
+ * through the module's public API (an ordinary function call, in the same process).
  *
  * The rest of the code talks to the small interface returned here (Adapter pattern):
  *   prepare(sql) -> { get, all, run },  exec(sql),  transaction(fn) -> wrapped fn
- * Repositories never touch node:sqlite directly, so changing the driver (or moving to PostgreSQL)
- * means changing this file, not every module (Dependency Inversion).
+ * Repositories never touch node:sqlite directly, so moving to PostgreSQL means changing this
+ * file, not every repository (Dependency Inversion).
  */
-function openDatabase(file = ':memory:') {
+function openDatabase(file, schemaFiles = []) {
+  if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const raw = new DatabaseSync(file);
   raw.exec('PRAGMA journal_mode = WAL');
   raw.exec('PRAGMA foreign_keys = ON');
   raw.exec('PRAGMA busy_timeout = 5000');
-  raw.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
-  migrate(raw);
+  for (const schema of schemaFiles) raw.exec(fs.readFileSync(schema, 'utf8'));
   return sqliteAdapter(raw);
-}
-
-/**
- * Small, ordered upgrades for databases created by an older version of schema.sql
- * (CREATE TABLE IF NOT EXISTS does not add new columns to an existing table).
- */
-function migrate(raw) {
-  const hasColumn = (table, column) => raw.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
-  // 2026-12-15: account requests (ADR-0005)
-  if (!hasColumn('users', 'pending')) raw.exec('ALTER TABLE users ADD COLUMN pending INTEGER NOT NULL DEFAULT 0');
 }
 
 // Rows come back as plain objects, like any other JavaScript object.
@@ -46,7 +40,11 @@ function sqliteAdapter(raw) {
         run: (...params) => statement.run(...params),
       };
     },
-    // Returns a function that runs `fn` inside BEGIN ... COMMIT, and rolls back if it throws.
+    /**
+     * Returns a function that runs `fn` inside BEGIN ... COMMIT, and rolls back if it throws.
+     * `fn` must be synchronous. A nested call joins the outer transaction, so one module can call
+     * another module's write inside its own transaction and both commit, or neither does.
+     */
     transaction(fn) {
       return (...args) => {
         if (depth > 0) return fn(...args);
@@ -54,6 +52,7 @@ function sqliteAdapter(raw) {
         depth += 1;
         try {
           const result = fn(...args);
+          if (result && typeof result.then === 'function') throw new Error('transaction(fn): fn must not be async.');
           raw.exec('COMMIT');
           return result;
         } catch (err) {

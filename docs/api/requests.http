@@ -54,3 +54,20 @@ Content-Type: application/json
 Idempotency-Key: 1c3d5e7f-0000-4000-8000-{{$timestamp}}
 
 { "rangerId": "usr_rng_ama", "expectedVersion": 1 }
+
+### --- More endpoints: one request each ---
+
+### My profile (any role)
+GET {{base}}/me
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### Supervisor: case counts for my post
+GET {{base}}/incidents/stats
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### Supervisor: every assignment a case has had
+GET {{base}}/incidents/{{newIncident.response.body.incidentId}}/assignments
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### One news article, no sign-in
+GET {{base}}/news/nws_sample_1
