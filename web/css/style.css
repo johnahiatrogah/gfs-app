@@ -8,6 +8,7 @@
   --muted: #5d665a;
   --red: #a3261b;
   --ok: #1d6b35;
+  --gold: #f2c14e; /* about 6:1 contrast on the dark green bar */
 }
 
 * { box-sizing: border-box; }
@@ -18,7 +19,9 @@ h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
 h3 { font-size: 1rem; margin: 1rem 0 .4rem; }
 
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem 1rem; background: var(--green); color: #fff; }
-.topbar .brand { color: #fff; text-decoration: none; }
+.topbar .brand { color: #fff; text-decoration: none; display: flex; align-items: center; gap: .5rem; }
+.topbar .brand img { display: block; }
+.brand-name { color: var(--gold); letter-spacing: .04em; margin-right: .6rem; }
 #user-box { display: flex; gap: .75rem; align-items: center; }
 #user-box[hidden] { display: none; }
 main { max-width: 1050px; margin: 0 auto; padding: 1rem; }
@@ -41,8 +44,8 @@ button:disabled { opacity: .6; cursor: wait; }
 
 table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); }
 th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-tbody tr { cursor: pointer; }
-tbody tr:hover { background: var(--green-light); }
+#incident-table tbody tr { cursor: pointer; }
+#incident-table tbody tr:hover { background: var(--green-light); }
 #load-more { margin-top: .75rem; }
 
 .badge { display: inline-block; padding: .1rem .45rem; border-radius: 4px; font-size: .8rem; font-weight: 600; background: #e7ebe4; white-space: nowrap; }
@@ -78,3 +81,7 @@ ol.history { padding-left: 1.2rem; }
   .wide { display: none; }
   .details { grid-template-columns: 1fr; }
 }
+.row-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
+.row-actions button, button.small { padding: .3rem .6rem; }
+h2.spaced { margin-top: 1.5rem; }
+.card-logo { justify-self: center; }

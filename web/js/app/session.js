@@ -17,6 +17,7 @@ export function createSession(storage, now = () => Date.now()) {
   return {
     token: () => storage.getItem(TOKEN_KEY),
     user: readUser,
+    role: () => readUser()?.role ?? null,
 
     isSignedIn() {
       if (!storage.getItem(TOKEN_KEY)) return false;

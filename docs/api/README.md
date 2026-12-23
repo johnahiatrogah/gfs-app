@@ -24,16 +24,18 @@ Base URL: `http://localhost:3000/api/v1` during development.
 | 200 / 201 | Done / created |
 | 400 | Validation failed (`VALIDATION_FAILED`, `IDEMPOTENCY_KEY_REQUIRED`, `MALFORMED_JSON`) |
 | 401 | Not signed in or token expired (`UNAUTHENTICATED`) |
-| 403 | Signed in, but your role cannot do this (`FORBIDDEN`) |
+| 403 | Signed in, but your role cannot do this (`FORBIDDEN`), or the account is waiting for approval (`ACCOUNT_PENDING`) |
 | 404 | Not found, or not yours to see |
-| 409 | `VERSION_CONFLICT`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`, `EMAIL_TAKEN` |
+| 409 | `VERSION_CONFLICT`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`, `EMAIL_TAKEN`, `NOT_PENDING` |
 | 413 | Photo larger than 5 MB |
 
-## Endpoints the supervisor dashboard uses
+## Endpoints the dashboard uses
 
 | Feature | Request |
 |---|---|
-| Sign in | `POST /auth/login` |
+| Sign in | `POST /auth/login` (pending accounts get `403 ACCOUNT_PENDING`) |
+| Request an account (no sign-in) | `GET /posts`, then `POST /auth/account-requests` `{ name, email, password, role, postId }` |
+| Admin: list, approve, deactivate, reject | `GET /admin/users`, `PATCH /admin/users/{id}` `{ active }`, `DELETE /admin/users/{id}` |
 | Sector names | `GET /sectors` |
 | Report list with filters | `GET /incidents?status=&threatType=&locationFlag=&cursor=` |
 | Case detail | `GET /incidents/{id}` |

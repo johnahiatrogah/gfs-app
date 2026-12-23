@@ -30,3 +30,19 @@ test('signed-out users are sent to sign in', () => {
   router.reload();
   assert.deepEqual(seen, ['login']);
 });
+
+test('a route limited to admins sends a supervisor to their home page', () => {
+  const seen = [];
+  const win = { location: { hash: '#/admin/users' }, history: { replaceState() {} }, addEventListener() {} };
+  const router = createRouter({
+    window: win, canEnter: () => true, currentRole: () => 'SUPERVISOR', loginPath: '/login',
+    homePath: (role) => (role === 'ADMIN' ? '/admin/users' : '/incidents'),
+    routes: [
+      { path: '/incidents', view: { show: () => seen.push('list') }, roles: ['SUPERVISOR'] },
+      { path: '/admin/users', view: { show: () => seen.push('admin') }, roles: ['ADMIN'] },
+    ],
+  });
+  router.start();
+  assert.equal(win.location.hash, '#/incidents');
+  assert.deepEqual(seen, []);
+});

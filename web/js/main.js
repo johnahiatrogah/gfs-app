@@ -10,6 +10,8 @@ import { createSectorDirectory } from './app/sectorDirectory.js';
 import { createLoginView } from './views/loginView.js';
 import { createIncidentListView } from './views/incidentListView.js';
 import { createCaseView } from './views/caseView.js';
+import { createRegisterView } from './views/registerView.js';
+import { createAdminUsersView } from './views/adminUsersView.js';
 
 const root = document.querySelector('#app');
 const userBox = document.querySelector('#user-box');
@@ -40,18 +42,22 @@ function signOut(reason) {
 
 const loginView = createLoginView({
   root, api, session,
-  onSignedIn: () => { showUser(); router.go('/incidents'); },
+  onSignedIn: () => { showUser(); router.go(router.home()); },
 });
 
 router = createRouter({
   window,
   canEnter: session.isSignedIn,
   loginPath: '/login',
-  homePath: '/incidents',
+  currentRole: session.role,
+  homePath: (role) => (role === 'ADMIN' ? '/admin/users' : '/incidents'),
+  // Each screen says who may see it. The server checks again on every request (Q5).
   routes: [
     { path: '/login', view: loginView, public: true },
-    { path: '/incidents', view: createIncidentListView({ root, api, sectors, router: { go: (...a) => router.go(...a) } }) },
-    { path: '/incidents/:id', view: createCaseView({ root, api, sectors }) },
+    { path: '/register', view: createRegisterView({ root, api }), public: true },
+    { path: '/incidents', view: createIncidentListView({ root, api, sectors, router: { go: (...a) => router.go(...a) } }), roles: ['SUPERVISOR'] },
+    { path: '/incidents/:id', view: createCaseView({ root, api, sectors }), roles: ['SUPERVISOR'] },
+    { path: '/admin/users', view: createAdminUsersView({ root, api }), roles: ['ADMIN'] },
   ],
 });
 

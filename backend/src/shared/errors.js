@@ -9,7 +9,7 @@ class ApiError extends Error {
 
 const badRequest = (message, code = 'VALIDATION_FAILED') => new ApiError(400, code, message);
 const unauthorized = (message = 'Sign in again.') => new ApiError(401, 'UNAUTHENTICATED', message);
-const forbidden = (message = 'Your role cannot perform this action.') => new ApiError(403, 'FORBIDDEN', message);
+const forbidden = (message = 'Your role cannot perform this action.', code = 'FORBIDDEN') => new ApiError(403, code, message);
 const notFound = (message = 'Record not found.') => new ApiError(404, 'NOT_FOUND', message);
 const conflict = (code, message) => new ApiError(409, code, message);
 

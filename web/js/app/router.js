@@ -34,10 +34,13 @@ export function toHash(pathname, query = {}) {
 }
 
 /**
- * routes: [{ path, view, public? }]. Each view has show({ params, query }).
+ * routes: [{ path, view, public?, roles? }]. Each view has show({ params, query }).
  * canEnter(): false sends non-public routes to loginPath.
+ * currentRole(): a route with `roles` is only shown to those roles; others go to their home page.
+ * homePath: a path, or a function of the role (supervisors and admins have different home pages).
  */
-export function createRouter({ routes, window, canEnter, loginPath, homePath }) {
+export function createRouter({ routes, window, canEnter, loginPath, homePath, currentRole = () => null }) {
+  const home = () => (typeof homePath === 'function' ? homePath(currentRole()) : homePath);
   const table = routes.map((r) => ({ ...r, match: compileRoute(r.path) }));
 
   function resolve() {
@@ -46,9 +49,10 @@ export function createRouter({ routes, window, canEnter, loginPath, homePath }) 
       const params = route.match(pathname);
       if (!params) continue;
       if (!route.public && !canEnter()) return go(loginPath);
+      if (route.roles && !route.roles.includes(currentRole())) return go(home());
       return route.view.show({ params, query });
     }
-    return go(canEnter() ? homePath : loginPath);
+    return go(canEnter() ? home() : loginPath);
   }
 
   function go(pathname, query, { replace = false } = {}) {
@@ -66,6 +70,7 @@ export function createRouter({ routes, window, canEnter, loginPath, homePath }) 
       resolve();
     },
     go,
+    home,
     reload: resolve,
   };
 }
