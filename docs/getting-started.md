@@ -134,4 +134,5 @@ Then open a pull request on GitHub. The rules are in [CONTRIBUTING.md](../CONTRI
 | `EADDRINUSE: address already in use :::3000` | Another server is running. Stop it (`Ctrl+C` in its terminal), or use another port: in PowerShell `$env:PORT = "3001"` then `npm start`. |
 | Signed in but list says "Your session expired" | The token lasts 1 hour. Sign in again. |
 | The page still looks old after switching branches | Stop the server (`Ctrl+C`), run `git branch --show-current` to check the branch, start it again, then press `Ctrl+F5` in the browser. |
+| The page shows old data or the yellow offline banner when you are online | The browser saved a copy for offline use (ADR-0007). Press `Ctrl+F5`. To reset fully: `F12` → **Application** → **Storage** → **Clear site data**. |
 | Want a clean database | Stop the server and delete the `backend/data` folder. It is recreated on the next start. |

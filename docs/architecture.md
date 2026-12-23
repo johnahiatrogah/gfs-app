@@ -11,9 +11,9 @@ These come from our Milestone 1 proposal. Every design decision below should tra
 | Id | Quality attribute | Measurable target (M1) | Main design response |
 |---|---|---|---|
 | Q1 | Performance on slow networks | 20 report summaries load in < 10 s on 3G, in 19 of 20 tries | Small JSON pages (cursor pagination), gzip, no frontend framework |
-| Q2 | Offline continuity | 20 reports + 10 drafts survive airplane mode and restart | Android local database (later) |
+| Q2 | Offline continuity | 20 reports + 10 drafts survive airplane mode and restart | Android local database (later); the web dashboard keeps the app and last-seen cases offline (ADR-0007) |
 | Q3 | Safe sync | 100 queued updates sync in < 60 s with zero duplicates or loss | `Idempotency-Key` on every write, change feed with cursor |
-| Q4 | Device responsiveness | Cached case detail opens in < 2 s on a 2 GB Android 10 phone | Android cache (later) |
+| Q4 | Device responsiveness | Cached case detail opens in < 2 s on a 2 GB Android 10 phone | Android cache (later); web: saved case page offline in ~33 ms |
 | Q5 | Access control and privacy | All 20 defined unauthorised attempts are blocked | Role checks in routes, case-level access policy, reporter identity hidden from rangers |
 | Data | Data budget | 20 summaries ≤ 100 KB, excluding images | Summaries carry 120-character excerpts; photos load only on request |
 

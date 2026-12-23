@@ -33,6 +33,7 @@ scripts/
 | `npm test` | Run all tests; writes `evidence/*.json` |
 | `npm start` | API on <http://localhost:3000/api/v1>, dashboard on <http://localhost:3000/> |
 | `npm run demo-data` | Add synthetic cases (server must be running) |
+| `npm run measure-offline` | Offline evidence for the dashboard (needs Playwright) |
 | `npm run measure-q1` | Q1 evidence (needs Playwright: `npm i -D playwright`, then `npx playwright install chromium`) |
 
 ## Settings
@@ -56,3 +57,4 @@ scripts/
 | Data | 20 summaries ≤ 100 KB | ≈ 8 KB | `test/api/quality.test.js` |
 | Q3 | 100 queued updates, no duplicates or loss | 100/100, every request sent twice | `test/api/quality.test.js` |
 | Q5 | 20 unauthorised attempts blocked | 20/20 | `test/api/quality.test.js` |
+| Web offline | Homepage and saved cases work with no network | 4 news cards, 20 reports, case page median 33 ms; case data cleared on sign-out | `npm run measure-offline` against `NODE_ENV=production` |
