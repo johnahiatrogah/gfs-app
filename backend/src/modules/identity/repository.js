@@ -21,6 +21,9 @@ function identityRepository(db) {
       WHERE role = 'RANGER' AND active = 1 AND post_id = ? ORDER BY name`),
     activeSupervisorCount: db.prepare(`SELECT COUNT(*) AS n FROM users
       WHERE role = 'SUPERVISOR' AND active = 1 AND post_id = ?`),
+    setPost: db.prepare('UPDATE users SET post_id = ? WHERE id = ?'),
+    rangerRequests: db.prepare(`SELECT id, name, email, created_at AS createdAt FROM users
+      WHERE role = 'RANGER' AND pending = 1 AND post_id IS NULL ORDER BY created_at`),
   };
   return {
     findById: (id) => q.findById.get(id),
@@ -37,7 +40,11 @@ function identityRepository(db) {
     sectors: () => q.sectors.all(),
     activeRangersAtPost: (postId) => q.activeRangersAtPost.all(postId),
     activeSupervisorCount: (postId) => q.activeSupervisorCount.get(postId).n,
+    setPost: (id, postId) => q.setPost.run(postId, id),
+    // Ranger sign-up requests that no supervisor or admin has placed at a post yet.
+    rangerRequests: () => q.rangerRequests.all(),
   };
+
 
 }
 

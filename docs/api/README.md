@@ -34,7 +34,7 @@ Base URL: `http://localhost:3000/api/v1` during development.
 ## All endpoints, by module (ADR-0008)
 
 Clients call every endpoint on the one backend (`/api/v1`). Each endpoint belongs to one module, which
-defines it in its `routes.js` (`backend/src/modules/<name>/routes.js`). 37 operations in all; the list below and
+defines it in its `routes.js` (`backend/src/modules/<name>/routes.js`). 40 operations in all; the list below and
 [openapi.yaml](openapi.yaml) match the code exactly. "Key" marks writes that need an `Idempotency-Key`.
 
 ### Identity module (accounts, sign-in, posts, sectors)
@@ -43,7 +43,7 @@ defines it in its `routes.js` (`backend/src/modules/<name>/routes.js`). 37 opera
 |---|---|---|
 | `POST /auth/login` | anyone | Sign in; optional `role` must match the account (`403 ROLE_MISMATCH`) |
 | `POST /auth/register` | anyone | Local user creates an account and is signed in |
-| `POST /auth/account-requests` | anyone | Supervisor or ranger asks for an account (locked until approved) |
+| `POST /auth/account-requests` | anyone | Supervisor or ranger asks for an account (locked until approved). Supervisors pick their post; rangers do not |
 | `GET /posts` | anyone | Ranger posts, for the sign-up form |
 | `GET /sectors` | signed in | Forest sectors and their posts |
 | `GET /me` | signed in | My profile |
@@ -52,8 +52,11 @@ defines it in its `routes.js` (`backend/src/modules/<name>/routes.js`). 37 opera
 | `GET /admin/users` | admin | All accounts, pending requests first |
 | `POST /admin/users` | admin | Create an account |
 | `GET /admin/users/{id}` | admin | One account |
-| `PATCH /admin/users/{id}` | admin | Approve, activate or deactivate `{ active }` |
+| `PATCH /admin/users/{id}` | admin | Approve, activate or deactivate `{ active }`; approving a ranger with no post needs `postId` |
 | `DELETE /admin/users/{id}` | admin | Reject a pending request |
+| `GET /ranger-requests` | supervisor | Ranger sign-up requests with no post yet |
+| `POST /ranger-requests/{id}/approve` | supervisor | Approve a ranger into my post |
+| `DELETE /ranger-requests/{id}` | supervisor | Reject a ranger request |
 
 ### Incidents module (reports, cases, photos)
 

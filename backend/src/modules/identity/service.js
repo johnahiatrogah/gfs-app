@@ -13,7 +13,7 @@ const REQUESTABLE = ['RANGER', 'SUPERVISOR'];
  *
  * Dependencies (all injected by index.js, so this file never imports bcrypt, jsonwebtoken or SQLite):
  *   users:  identity repository (findById, findByEmail, insert, list, setActive, postExists, sectors,
- *           activeSupervisorCount)
+ *           activeSupervisorCount, setPost, rangerRequests)
  *   hasher: PasswordHasher { hash, verify }
  *   tokens: TokenIssuer { issue, ttlSeconds }
  */
@@ -51,12 +51,46 @@ function identityService({ users, hasher, tokens }) {
 
     /**
      * Sign-up page for staff (ADR-0005). The account is created locked (pending) and cannot sign in
-     * until an admin approves it, so nobody reaches case data or reporter identities on their own (Q5).
+     * until it is approved, so nobody reaches case data or reporter identities on their own (Q5).
+     *   Supervisor: picks their post; an admin approves.
+     *   Ranger: does NOT pick a post. A supervisor (into their own post) or an admin (into any post)
+     *   chooses it when approving, so nobody places themselves at a post.
      */
     requestAccount({ email, password, name, role, postId }) {
       if (!REQUESTABLE.includes(role)) throw badRequest(`role must be one of ${REQUESTABLE.join(', ')}.`);
+      if (role === 'RANGER' && postId !== undefined && postId !== null && postId !== '') {
+        throw badRequest('Rangers do not choose a post. A supervisor or an administrator chooses it when approving the request.');
+      }
       const created = this.createUser({ email, password, name, role, postId }, { pending: true });
       return { ...created, pending: true };
+    },
+
+    // Pending ranger requests with no post yet, oldest first: the supervisor's "Ranger requests" page.
+    rangerRequests: () => ({ items: users.rangerRequests() }),
+
+    /**
+     * A supervisor approves a ranger request into THEIR OWN post. Safe to retry: approving a ranger
+     * who is already active at this supervisor's post answers the same way.
+     */
+    approveRanger(supervisor, id) {
+      const user = users.findById(id);
+      if (!user || user.role !== 'RANGER') throw notFound('Ranger request not found.');
+      if (!user.pending) {
+        if (user.active && user.post_id === supervisor.postId) return { id, active: true, pending: false, postId: user.post_id };
+        throw conflict('NOT_PENDING', 'This request was already handled.');
+      }
+      if (user.post_id) throw conflict('NOT_PENDING', 'This request was already placed at a post.');
+      users.setPost(id, supervisor.postId);
+      users.setActive(id, true);
+      return { id, active: true, pending: false, postId: supervisor.postId };
+    },
+
+    // A supervisor turns down a ranger request that no one has placed at a post yet.
+    rejectRangerRequest(id) {
+      const user = users.findById(id);
+      if (!user || user.role !== 'RANGER' || !user.pending || user.post_id) throw notFound('Ranger request not found.');
+      users.removePending(id);
+      return { id, rejected: true };
     },
 
     createUser({ email, password, name, role, postId, contact = null }, { pending = false } = {}) {
@@ -64,13 +98,15 @@ function identityService({ users, hasher, tokens }) {
       if (!password || password.length < 8) throw badRequest('Password must be at least 8 characters.');
       if (!name || typeof name !== 'string' || name.trim().length > 100) throw badRequest('name is required (at most 100 characters).');
       if (!ROLES.includes(role)) throw badRequest(`role must be one of ${ROLES.join(', ')}.`);
-      if (NEEDS_POST.includes(role) && (!postId || !users.postExists(postId))) {
+      // A ranger's sign-up request has no post yet (approveRanger / setActive choose it).
+      const postLater = pending && role === 'RANGER' && !postId;
+      if (NEEDS_POST.includes(role) && !postLater && (!postId || !users.postExists(postId))) {
         throw badRequest('Rangers and supervisors need a valid postId.');
       }
       if (users.findByEmail(email)) throw conflict('EMAIL_TAKEN', 'An account with this email already exists.');
       const user = {
         id: newId('usr'), email: email.toLowerCase(), password_hash: hasher.hash(password), name, role,
-        post_id: NEEDS_POST.includes(role) ? postId : null, contact: role === 'PUBLIC' ? contact : null, created_at: now(),
+        post_id: NEEDS_POST.includes(role) && postId ? postId : null, contact: role === 'PUBLIC' ? contact : null, created_at: now(),
         active: pending ? 0 : 1, pending: pending ? 1 : 0,
       };
       users.insert(user);
@@ -156,13 +192,23 @@ function identityService({ users, hasher, tokens }) {
     },
 
     /**
-     * Approve, activate or deactivate an account. A post must keep at least one active supervisor:
-     * without one, nobody sees or assigns the tips sent to that post (409 LAST_SUPERVISOR).
+     * Approve, activate or deactivate an account (admin). A post must keep at least one active
+     * supervisor: without one, nobody sees or assigns the tips sent to that post (409 LAST_SUPERVISOR).
+     * Approving a ranger who has no post yet needs `postId`: the admin chooses it.
      */
-    setActive(id, active) {
+    setActive(id, active, postId) {
       const user = users.findById(id);
       if (!user) throw notFound('User not found.');
       if (typeof active !== 'boolean') throw badRequest('active must be true or false.');
+      const needsPost = active && user.role === 'RANGER' && !user.post_id;
+      if (postId !== undefined && postId !== null && !needsPost) {
+        throw badRequest('postId can only be given when approving a ranger who has no post yet.');
+      }
+      if (needsPost) {
+        if (!postId || !users.postExists(postId)) throw badRequest('Choose a valid postId for this ranger.');
+        users.setPost(id, postId);
+      }
+
       if (!active && user.active && user.role === 'SUPERVISOR' && users.activeSupervisorCount(user.post_id) <= 1) {
         throw conflict('LAST_SUPERVISOR',
           'This is the only active supervisor at this post. Approve or activate another supervisor there first.');

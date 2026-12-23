@@ -42,7 +42,9 @@ async function setup(overrides = {}) {
     get: (url) => request(app).get(url).set('Authorization', tokens[who]),
     post: (url, k = crypto.randomUUID()) => request(app).post(url).set('Authorization', tokens[who]).set('Idempotency-Key', k),
     patch: (url, k = crypto.randomUUID()) => request(app).patch(url).set('Authorization', tokens[who]).set('Idempotency-Key', k),
+    delete: (url) => request(app).delete(url).set('Authorization', tokens[who]),
   });
+
   return { app, system, tokens, as };
 }
 

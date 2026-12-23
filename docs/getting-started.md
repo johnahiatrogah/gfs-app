@@ -74,7 +74,11 @@ top right and use one of these accounts:
 | Admin | `admin@gfs.test` | `Passw0rd!` | none (approves account requests) |
 
 To register a new supervisor or ranger, click **Request an account** on the sign-in page. The account
-stays locked until you sign in as the admin and click **Approve** (ADR-0005).
+stays locked until it is approved (ADR-0005):
+
+- **Supervisor:** picks a ranger post on the form. Sign in as the admin and click **Approve**.
+- **Ranger:** does not pick a post. Either a supervisor opens **Ranger requests** and clicks
+  **Approve to my post**, or the admin chooses a post next to the request and clicks **Approve**.
 
 The list is empty at first. To fill it with synthetic reports, leave the server running and in a second
 terminal run:

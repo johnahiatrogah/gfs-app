@@ -31,8 +31,15 @@ function identityRoutes({ identity, rateLimits }) {
 
   r.get('/admin/users/:id', ...admin, (req, res) => res.json(identity.getUser(req.params.id)));
   r.post('/admin/users', ...admin, (req, res) => res.status(201).json(identity.createUser(req.body)));
-  r.patch('/admin/users/:id', ...admin, (req, res) => res.json(identity.setActive(req.params.id, req.body.active)));
+  r.patch('/admin/users/:id', ...admin, (req, res) => res.json(identity.setActive(req.params.id, req.body.active, req.body.postId)));
   r.delete('/admin/users/:id', ...admin, (req, res) => res.json(identity.rejectRequest(req.params.id)));
+
+  // Supervisors place new rangers at their own post (rangers do not choose a post when they sign up).
+  const supervisor = [authenticate, requireRole('SUPERVISOR')];
+  r.get('/ranger-requests', ...supervisor, (_req, res) => res.json(identity.rangerRequests()));
+  r.post('/ranger-requests/:id/approve', ...supervisor, (req, res) => res.json(identity.approveRanger(req.user, req.params.id)));
+  r.delete('/ranger-requests/:id', ...supervisor, (req, res) => res.json(identity.rejectRangerRequest(req.params.id)));
+
   return r;
 }
 

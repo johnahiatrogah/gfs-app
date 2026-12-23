@@ -16,6 +16,7 @@ import { createHomeView } from './views/homeView.js';
 import { createAdminNewsView } from './views/adminNewsView.js';
 import { createRangerView } from './views/rangerView.js';
 import { createLocalUserView } from './views/localUserView.js';
+import { createRangerRequestsView } from './views/rangerRequestsView.js';
 import { homeFor, TITLE_FOR_ROLE } from './app/roles.js';
 import { createConnectivity } from './app/connectivity.js';
 import { formatDateTime } from './ui/format.js';
@@ -24,6 +25,7 @@ const root = document.querySelector('#app');
 const userBox = document.querySelector('#user-box');
 const guestNav = document.querySelector('#guest-nav');
 const adminNav = document.querySelector('#admin-nav');
+const supervisorNav = document.querySelector('#supervisor-nav');
 
 const session = createSession(window.sessionStorage);
 const connectivity = createConnectivity({ banner: document.querySelector('#offline-banner'), window, formatTime: formatDateTime });
@@ -60,6 +62,7 @@ function showUser() {
   userBox.hidden = !signedIn;
   guestNav.hidden = signedIn;
   adminNav.hidden = !(signedIn && user?.role === 'ADMIN');
+  supervisorNav.hidden = !(signedIn && user?.role === 'SUPERVISOR');
   userBox.querySelector('#user-name').textContent = user?.name ?? '';
 }
 
@@ -92,6 +95,8 @@ router = createRouter({
     { path: '/register', view: createRegisterView({ root, api, onRegistered: (login) => { session.start(login); signedIn(); } }), public: true },
     { path: '/incidents', view: createIncidentListView({ root, api, sectors, router: { go: (...a) => router.go(...a) } }), roles: ['SUPERVISOR'] },
     { path: '/incidents/:id', view: createCaseView({ root, api, sectors }), roles: ['SUPERVISOR'] },
+    { path: '/ranger-requests', view: createRangerRequestsView({ root, api }), roles: ['SUPERVISOR'] },
+
     { path: '/ranger', view: createRangerView({ root, api }), roles: ['RANGER'] },
     { path: '/my-tips', view: createLocalUserView({ root, api }), roles: ['PUBLIC'] },
     { path: '/admin/users', view: createAdminUsersView({ root, api }), roles: ['ADMIN'] },

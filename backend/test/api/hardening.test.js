@@ -53,6 +53,7 @@ test('sign-up and account requests share one limit per address', async () => {
   const reg = (n) => request(ctx.app).post('/api/v1/auth/register').send({ email: `p${n}@gfs.test`, password: 'Passw0rd!', name: `P${n}` });
   assert.equal((await reg(1)).status, 201);
   assert.equal((await request(ctx.app).post('/api/v1/auth/account-requests')
-    .send({ email: 'r1@gfs.test', password: 'Passw0rd!', name: 'R1', role: 'RANGER', postId: 'post_bia' })).status, 201);
+    .send({ email: 'r1@gfs.test', password: 'Passw0rd!', name: 'R1', role: 'RANGER' })).status, 201);
+
   assert.equal((await reg(2)).status, 429);
 });
