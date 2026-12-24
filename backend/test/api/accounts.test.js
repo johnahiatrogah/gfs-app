@@ -38,7 +38,8 @@ test('request -> blocked sign-in -> admin approves -> sign-in works', async () =
 
 test('admin can reject a request; supervisors cannot approve anyone', async () => {
   const { app, tokens } = await setup();
-  const created = await request(app).post('/api/v1/auth/account-requests').send({ ...form, email: 'kwame@gfs.test', role: 'RANGER' });
+  const created = await request(app).post('/api/v1/auth/account-requests').send({ ...form, email: 'kwame@gfs.test', role: 'RANGER', postId: undefined });
+
   const bySupervisor = await request(app).patch(`/api/v1/admin/users/${created.body.id}`).set('Authorization', tokens.sup).send({ active: true });
   assert.equal(bySupervisor.status, 403);
   const rejected = await request(app).delete(`/api/v1/admin/users/${created.body.id}`).set('Authorization', tokens.admin);

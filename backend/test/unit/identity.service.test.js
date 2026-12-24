@@ -68,7 +68,8 @@ test('only pending requests can be rejected', () => {
   const users = inMemoryUsers([kofi]);
   const s = identityService({ users, hasher: fakeHasher, tokens: fakeTokens });
   assert.throws(() => s.rejectRequest('usr_kofi'), { code: 'NOT_PENDING' });
-  const req = s.requestAccount({ email: 'r@gfs.test', password: 'longenough', name: 'R', role: 'RANGER', postId: 'post_atewa' });
+  const req = s.requestAccount({ email: 'r@gfs.test', password: 'longenough', name: 'R', role: 'RANGER' });
+
   s.rejectRequest(req.id);
   assert.equal(users.findById(req.id), undefined);
 });
@@ -78,4 +79,35 @@ test('login with a role: the right role passes, another role is refused after th
   assert.equal(s.login('kofi@gfs.test', 'Passw0rd!', 'RANGER').role, 'RANGER');
   assert.throws(() => s.login('kofi@gfs.test', 'Passw0rd!', 'ADMIN'), { status: 403, code: 'ROLE_MISMATCH' });
   assert.throws(() => s.login('kofi@gfs.test', 'wrong', 'ADMIN'), { status: 401 });
+});
+
+test('a ranger request has no post; choosing one at sign-up is refused', () => {
+  const s = make();
+  assert.throws(() => s.requestAccount({ email: 'r1@gfs.test', password: 'longenough', name: 'R', role: 'RANGER', postId: 'post_atewa' }),
+    { status: 400 });
+  const req = s.requestAccount({ email: 'r2@gfs.test', password: 'longenough', name: 'R', role: 'RANGER' });
+  assert.equal(req.postId, null);
+  assert.deepEqual(s.rangerRequests().items.map((r) => r.id), [req.id]);
+});
+
+test('a supervisor approves a ranger request into their own post (retry is safe)', () => {
+  const users = inMemoryUsers([], ['post_atewa', 'post_bia']);
+  const s = identityService({ users, hasher: fakeHasher, tokens: fakeTokens });
+  const req = s.requestAccount({ email: 'r@gfs.test', password: 'longenough', name: 'R', role: 'RANGER' });
+  const sup = { id: 'usr_sup', role: 'SUPERVISOR', postId: 'post_bia' };
+  assert.deepEqual(s.approveRanger(sup, req.id), { id: req.id, active: true, pending: false, postId: 'post_bia' });
+  assert.deepEqual(s.approveRanger(sup, req.id).postId, 'post_bia');
+  assert.throws(() => s.approveRanger({ ...sup, postId: 'post_atewa' }, req.id), { code: 'NOT_PENDING' });
+  assert.equal(s.rangerRequests().items.length, 0);
+});
+
+test('an admin must choose a post when approving a ranger who has none', () => {
+  const users = inMemoryUsers([], ['post_atewa']);
+  const s = identityService({ users, hasher: fakeHasher, tokens: fakeTokens });
+  const req = s.requestAccount({ email: 'r@gfs.test', password: 'longenough', name: 'R', role: 'RANGER' });
+  assert.throws(() => s.setActive(req.id, true), { status: 400 });
+  assert.throws(() => s.setActive(req.id, true, 'nowhere'), { status: 400 });
+  s.setActive(req.id, true, 'post_atewa');
+  assert.equal(users.findById(req.id).post_id, 'post_atewa');
+  assert.throws(() => s.setActive(req.id, true, 'post_atewa'), { status: 400 }); // already has a post
 });

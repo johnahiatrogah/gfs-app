@@ -21,7 +21,15 @@ function inMemoryUsers(seedUsers = [], posts = ['post_atewa']) {
     activeRangersAtPost: (postId) => [...rows.values()]
       .filter((u) => u.role === 'RANGER' && u.active && u.post_id === postId)
       .map(({ id, name }) => ({ id, name })),
+    activeSupervisorCount: (postId) => [...rows.values()]
+      .filter((u) => u.role === 'SUPERVISOR' && u.active && u.post_id === postId).length,
+    setPost: (id, postId) => Object.assign(rows.get(id), { post_id: postId }),
+    rangerRequests: () => [...rows.values()]
+      .filter((u) => u.role === 'RANGER' && u.pending && !u.post_id)
+      .map(({ id, name, email, created_at: createdAt }) => ({ id, name, email, createdAt })),
   };
+
+
 }
 
 // Fake PasswordHasher: readable "hashes" so tests can see what was stored. Never use outside tests.

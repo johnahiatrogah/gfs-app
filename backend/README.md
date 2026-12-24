@@ -54,6 +54,8 @@ which `app.js` passes in. `test/api/architecture.test.js` fails if either rule i
 | `UPLOAD_DIR` | `data/uploads` | Private photo storage (incidents module) |
 | `JWT_SECRET` | dev value | **Required** when `NODE_ENV=production` |
 | `TOKEN_TTL_SECONDS` | 3600 | |
+| `SIGN_IN_LIMIT` | 10 | Sign-in attempts per 15 minutes, per address and email (429 after that) |
+| `SIGN_UP_LIMIT` | 20 | Sign-ups and account requests per hour, per address |
 | `SEED` | true | `false` skips the demo accounts and sample news |
 | `NODE_ENV` | | `production` serves the bundled dashboard from `web/dist` |
 | `WEB_DIR` | | Override the dashboard folder |
@@ -62,7 +64,7 @@ which `app.js` passes in. `test/api/architecture.test.js` fails if either rule i
 
 | Req | Target | Latest result | Produced by |
 |---|---|---|---|
-| Q1 | 20 summaries < 10 s on 3G in ≥ 19/20 | 20/20, median 6.4 s, 17 KB (2026-12-15, re-measure before quoting) | `npm run measure-q1` against `NODE_ENV=production` |
+| Q1 | 20 summaries < 10 s on 3G in ≥ 19/20 | 20/20, median 6.7 s, max 6.9 s, 20 KB (modular monolith, 2026-12-23) | `npm run measure-q1` against `NODE_ENV=production` |
 | Data | 20 summaries ≤ 100 KB | ≈ 8 KB | `test/api/quality.test.js` |
 | Q3 | 100 queued updates, no duplicates or loss | 100/100, every request sent twice | `test/api/quality.test.js` |
 | Q5 | 20 unauthorised attempts blocked | 20/20 | `test/api/quality.test.js` |

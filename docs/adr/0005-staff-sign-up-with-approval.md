@@ -1,6 +1,6 @@
 # ADR-0005: Staff sign up on the dashboard, an administrator approves
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended 2026-12-23: rangers no longer choose a post when they sign up; a supervisor approves them into their own post, or an admin chooses the post when approving. Supervisors still pick their post.
 - **Date:** 2026-12-15
 - **Deciders:** Group 17
 

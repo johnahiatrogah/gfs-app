@@ -24,6 +24,14 @@ function loadConfig(overrides = {}) {
     jwtSecret: env.JWT_SECRET || DEV_JWT_SECRET,
     tokenTtlSeconds: Number(env.TOKEN_TTL_SECONDS) || 3600,
     maxPhotoBytes: 5 * 1024 * 1024,
+    // Rate limits on sign-in and sign-up (Q5): at most `max` requests per window.
+    //   signIn: per address AND email, so one person cannot guess another's password quickly
+    //   signUp: per address, for public registration and staff account requests together
+    rateLimits: {
+      signIn: { windowMs: 15 * 60 * 1000, max: Number(env.SIGN_IN_LIMIT) || 10 },
+      signUp: { windowMs: 60 * 60 * 1000, max: Number(env.SIGN_UP_LIMIT) || 20 },
+    },
+
     production,
     // Production serves the bundled dashboard (web/dist, made by `npm run build` in web/, Q1);
     // development serves the source modules so edits show up on refresh with no build step.

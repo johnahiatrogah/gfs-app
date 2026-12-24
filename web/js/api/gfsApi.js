@@ -34,10 +34,18 @@ export function createGfsApi(http) {
 
     // Admin: account requests and accounts.
     users: () => http.request('/admin/users'),
-    setUserActive: (userId, active) => http.request(`/admin/users/${id(userId)}`, { method: 'PATCH', body: { active } }),
+    // postId: only when approving a ranger who has no post yet (the admin chooses it).
+    setUserActive: (userId, active, postId) =>
+      http.request(`/admin/users/${id(userId)}`, { method: 'PATCH', body: postId ? { active, postId } : { active } }),
     rejectRequest: (userId) => http.request(`/admin/users/${id(userId)}`, { method: 'DELETE' }),
 
-    listIncidents({ status, threatType, locationFlag, cursor, limit = 20 } = {}) {
+    // Supervisor: ranger sign-up requests. Approving places the ranger at the supervisor's own post.
+    rangerRequests: () => http.request('/ranger-requests'),
+    approveRanger: (userId) => http.request(`/ranger-requests/${id(userId)}/approve`, { method: 'POST' }),
+    rejectRangerRequest: (userId) => http.request(`/ranger-requests/${id(userId)}`, { method: 'DELETE' }),
+
+    listIncidents({ status,
+ threatType, locationFlag, cursor, limit = 20 } = {}) {
       const q = new URLSearchParams({ limit: String(limit) });
       if (status) q.set('status', status);
       if (threatType) q.set('threatType', threatType);
