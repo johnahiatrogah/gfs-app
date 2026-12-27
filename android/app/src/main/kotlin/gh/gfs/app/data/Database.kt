@@ -78,7 +78,7 @@ interface GfsDao {
     @Query("SELECT * FROM reports ORDER BY updatedAt DESC") suspend fun reports(): List<ReportRow>
     @Query("SELECT * FROM reports ORDER BY updatedAt DESC") fun observeReports(): Flow<List<ReportRow>>
     @Query("DELETE FROM reports WHERE localId = :id") suspend fun deleteReport(id: String)
-    @Query("UPDATE reports SET serverStatus = :status WHERE serverId = :serverId")
+    @Query("UPDATE reports SET serverStatus = :status WHERE serverId = :serverId AND serverStatus IS NOT :status")
     suspend fun setServerStatus(serverId: String, status: String)
 
     @Upsert suspend fun upsertOutbox(rows: List<OutboxRow>)

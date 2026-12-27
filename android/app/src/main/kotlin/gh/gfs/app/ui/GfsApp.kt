@@ -20,8 +20,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import gh.gfs.app.AppContainer
+import gh.gfs.app.sync.syncWhileOnline
 import gh.gfs.core.ThreatType
 
 /**
@@ -50,8 +54,13 @@ fun GfsApp(container: AppContainer) {
             val data = remember(s.userId, s.role) { container.userData(s) }
             var screen by rememberSaveable { mutableStateOf(HOME) }
             var homeTab by rememberSaveable { mutableIntStateOf(0) } // kept here, so Back from a case returns to Cases
-            // Opening the app is a good moment to send and fetch. Does nothing offline.
-            LaunchedEffect(s.token) { if (s.token != null) container.scheduler.syncNow() }
+            // Nobody should have to tap Sync: fetch when the app opens, when the connection returns, and regularly while it is on screen.
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            LaunchedEffect(s.token, lifecycle) {
+                if (s.token == null) return@LaunchedEffect
+                container.scheduler.startBackground()
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { syncWhileOnline(container.online) { container.sync() } }
+            }
             BackHandler(enabled = screen != HOME) { screen = HOME }
             when {
                 screen.startsWith(EDIT) -> key(screen) {

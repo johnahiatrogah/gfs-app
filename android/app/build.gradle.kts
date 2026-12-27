@@ -14,17 +14,26 @@ android {
         applicationId = "gh.gfs.app"
         minSdk = 26 // Android 8; our target phone (M1) is Android 10
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.2.1"
         buildConfigField("String", "API_URL", "\"${providers.gradleProperty("gfsApiUrl").get()}\"")
+        buildConfigField("boolean", "TEST_BUILD", "false") // true shows the server address box
     }
     buildTypes {
+        debug { buildConfigField("boolean", "TEST_BUILD", "true") }
+        // For trying the app on a real phone. Android runs a debug build slowly on purpose; this one runs at full speed,
+        // has the server address box, and installs over a debug build because it carries the same signature.
+        create("trial") {
+            signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("boolean", "TEST_BUILD", "true")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
+    sourceSets["trial"].res.srcDir("src/debug/res") // plain HTTP to a computer on the same Wi-Fi
     buildFeatures {
         compose = true
         buildConfig = true

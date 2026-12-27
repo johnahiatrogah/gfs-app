@@ -61,7 +61,7 @@ fun ReportEditScreen(container: AppContainer, data: AppContainer.UserData, local
 
     FormScreen("Report a threat", leave, bottom = {
         Problems(vm.problems)
-        MainButton("Send report", enabled = !vm.busy) { vm.submit { container.scheduler.syncNow(); onDone() } }
+        MainButton("Send report", enabled = !vm.busy) { vm.submit { container.syncNow(); onDone() } }
         Text("No signal? Send it anyway. It goes out by itself later.", Modifier.fillMaxWidth(), color = InkSoft,
             style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     }) {

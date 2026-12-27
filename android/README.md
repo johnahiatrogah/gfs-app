@@ -11,6 +11,8 @@ there is a connection. Why it is built this way: [ADR-0009](../docs/adr/0009-off
 - Sign in as a ranger or local user, or create a local-user account.
 - Write a report offline: threat, description, up to 3 photos, position, sector, landmark. Drafts save themselves.
 - **Photos:** take one with the camera or upload ones already on the phone. They are shrunk before sending.
+- **Automatic sync:** new cases and status changes arrive when the app opens, when the connection returns and every
+  10 seconds while it is on screen; about every 15 minutes when it is closed. Tapping the sync label is only a backup.
 - Reports go out by themselves when the connection returns, each exactly once, and show their status.
 - Rangers read assigned cases offline, start an investigation and submit findings.
 - The look (colours, shapes, icons, the forest drawing) lives in `ui/Theme.kt`, `ui/Icons.kt` and `ui/Components.kt`; the
@@ -50,6 +52,22 @@ the address in `gfsApiUrl` in [`gradle.properties`](gradle.properties).
 No Android Studio? Every pull request builds the app: open the pull request's **Checks**, then **CI**, and download
 `gfs-app-debug-apk`.
 
+### Fast build for a phone
+
+Android runs a debug build slowly on purpose. To judge speed on a real phone, use the `trial` build: full speed, the same server
+address box, and it installs over a debug build made on the same computer.
+
+```powershell
+.\gradlew.bat :app:assembleTrial
+```
+
+The file is `app/build/outputs/apk/trial/app-trial.apk`.
+
+### What automatic sync costs
+
+An empty check is 624 bytes (measured against the backend, without network overhead): about 0.25 MB for an hour with
+the app on screen, and about 60 KB a day in the background.
+
 ### Try it offline
 
 1. Sign in, then turn on airplane mode.
@@ -75,6 +93,7 @@ No phone or emulator is needed. To include the end-to-end tests, start the backe
 | `core` `HttpGfsApiIntegrationTest` | The same against the real backend, with every report sent twice |
 | `app` `RoomLocalStoreTest` | Q2: 20 cases, 10 drafts and the queue survive closing and opening the database |
 | `app` `PhotoFilesTest` | Photos are shrunk; the person's own file is not touched |
+| `app` `LiveSyncTest` | Automatic sync starts with the connection, repeats, never runs twice at once and survives a failure |
 | `app` `AppFlowTest` | The whole app on a simulated Android 10 phone: sign in, report offline, reconnect, investigate |
 
 Q4 (a saved case opens in under 2 s on a 2 GB phone) must still be timed on a real phone or emulator.

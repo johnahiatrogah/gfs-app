@@ -53,7 +53,7 @@ fun SignInScreen(container: AppContainer, knownEmail: String?, onCancel: (() -> 
     var busy by remember { mutableStateOf(false) }
 
     fun go() {
-        if (BuildConfig.DEBUG) {
+        if (BuildConfig.TEST_BUILD) {
             if (server.trim().toHttpUrlOrNull() == null) { message = "The server address must look like http://192.168.1.20:3000"; return }
             container.sessions.setServerUrl(server)
         }
@@ -92,7 +92,7 @@ fun SignInScreen(container: AppContainer, knownEmail: String?, onCancel: (() -> 
                 }
                 if (!creating) Text("Rangers request an account on the GFS website. A supervisor approves it.", Modifier.fillMaxWidth(),
                     color = InkSoft, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                if (BuildConfig.DEBUG) Input(server, { server = it }, "Server address (test build only)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                if (BuildConfig.TEST_BUILD) Input(server, { server = it }, "Server address (test build only)", keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri))
             }
         }
     }

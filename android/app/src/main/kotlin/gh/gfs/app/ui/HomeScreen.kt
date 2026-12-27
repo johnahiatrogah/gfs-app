@@ -72,7 +72,7 @@ fun HomeScreen(
     val waiting = outbox.count { it.state == OutboxState.PENDING }
     val isRanger = data.role == Role.RANGER
 
-    val sync = @Composable { SyncPill(waiting, syncing, session.token != null) { container.scheduler.syncNow() } }
+    val sync = @Composable { SyncPill(waiting, syncing, session.token != null) { container.syncNow() } }
     val avatar = @Composable { Avatar(session.name) { account = true } }
     val expired: LazyListScope.() -> Unit = {
         if (session.token == null) item {

@@ -62,7 +62,7 @@ private fun CaseDetails(
     fun send(newStatus: String) {
         scope.launch {
             problems = data.reports.queueAssignmentUpdate(c, newStatus, findings.takeIf { newStatus == "FINDINGS_SUBMITTED" }, site?.get(0), site?.get(1))
-            if (problems.isEmpty()) container.scheduler.syncNow()
+            if (problems.isEmpty()) container.syncNow()
         }
     }
     val next: Pair<String, String>? = if (mine == null) null else when (status) {

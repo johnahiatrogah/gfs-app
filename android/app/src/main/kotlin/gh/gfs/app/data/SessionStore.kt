@@ -21,7 +21,7 @@ class SessionStore(context: Context) {
     val session: StateFlow<Session?> = state
 
     val serverUrl: String
-        get() = prefs.getString("serverUrl", null).takeIf { BuildConfig.DEBUG } ?: BuildConfig.API_URL
+        get() = prefs.getString("serverUrl", null).takeIf { BuildConfig.TEST_BUILD } ?: BuildConfig.API_URL
 
     fun setServerUrl(url: String) = prefs.edit { putString("serverUrl", url.trim()) }
 

@@ -21,6 +21,9 @@ private (Q5). Mobile data is paid for by the person reporting.
 We chose option 3.
 
 - **Kotlin, Jetpack Compose, Room, WorkManager.** WorkManager waits for a connection and survives restarts.
+- **Automatic sync, by asking.** An open app fetches changes when it opens, when the connection returns and every
+  10 seconds; a closed app about every 15 minutes, the shortest Android allows. An empty sync is under 1 KB. Push
+  messages would be faster but need Google Play services.
 - **Outbox.** Sending a report saves it and queues its writes in one transaction. Each write gets its
   `Idempotency-Key` when it is queued, so a retry after a lost reply is recognised by the server.
 - **Photos are separate writes** after the report, up to 3, shrunk to 1280 px on the phone. A photo that

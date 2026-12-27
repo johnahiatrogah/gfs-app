@@ -2,6 +2,7 @@ package gh.gfs.app
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.net.ConnectivityManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -36,8 +37,10 @@ import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowNetwork
 import java.io.File
 
 /**
@@ -149,10 +152,13 @@ class AppFlowTest {
         compose.onNodeWithText("Investigating").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Now"))
         shot("8-findings")
 
+        // Nobody taps Sync: the connection returns and the change comes in by itself.
         closed = true
-        sync()
+        val networks = app.getSystemService(ConnectivityManager::class.java)
+        val callback = shadowOf(networks).networkCallbacks.single()
+        compose.runOnUiThread { callback.onAvailable(ShadowNetwork.newInstance(1)) }
         compose.onNodeWithContentDescription("Back").performClick()
-        waitFor("Needs your action") // Cases tab
+        waitFor("Finished") // Cases tab
         compose.onNodeWithText("Finished").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("My reports").performClick()
         waitFor("Reported, now closed")

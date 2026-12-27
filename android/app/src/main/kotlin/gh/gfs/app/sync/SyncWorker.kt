@@ -41,19 +41,22 @@ class SyncScheduler(context: Context) {
             .setConstraints(online).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build())
     }
 
-    /** Fetch new assignments and status changes about once an hour. An empty sync is well under 1 KB of data. */
-    fun startHourly() {
-        work.enqueueUniquePeriodicWork(HOURLY, ExistingPeriodicWorkPolicy.KEEP,
-            PeriodicWorkRequestBuilder<SyncWorker>(1, TimeUnit.HOURS).setConstraints(online).build())
+    /**
+     * Fetch new assignments and status changes while the app is closed, every 15 minutes: the shortest Android allows, and it
+     * may wait longer to save battery. Under 100 KB of data a day when nothing changes. UPDATE replaces an older interval.
+     */
+    fun startBackground() {
+        work.enqueueUniquePeriodicWork(BACKGROUND, ExistingPeriodicWorkPolicy.UPDATE,
+            PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).setConstraints(online).build())
     }
 
     fun stop() {
         work.cancelUniqueWork(NOW)
-        work.cancelUniqueWork(HOURLY)
+        work.cancelUniqueWork(BACKGROUND)
     }
 
     private companion object {
         const val NOW = "sync-now"
-        const val HOURLY = "sync-hourly"
+        const val BACKGROUND = "sync-hourly" // the name 0.1 and 0.2 used, so an update replaces that job
     }
 }

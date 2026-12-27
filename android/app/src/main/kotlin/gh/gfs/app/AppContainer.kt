@@ -9,6 +9,8 @@ import gh.gfs.app.data.SessionStore
 import gh.gfs.app.device.LocationReader
 import gh.gfs.app.device.PhotoFiles
 import gh.gfs.app.sync.SyncScheduler
+import gh.gfs.app.sync.connection
+import gh.gfs.app.sync.syncQuietly
 import gh.gfs.core.ApiResult
 import gh.gfs.core.GfsApi
 import gh.gfs.core.HttpGfsApi
@@ -36,6 +38,7 @@ class AppContainer(context: Context) {
     val photos = PhotoFiles(appContext)
     val location = LocationReader(appContext)
     val scheduler = SyncScheduler(appContext)
+    val online = connection(appContext)
     /** For signing in only; it carries no token. */
     private val publicApi: GfsApi = HttpGfsApi({ sessions.serverUrl }, { null })
 
@@ -65,6 +68,15 @@ class AppContainer(context: Context) {
         return report
     }
 
+    /**
+     * Send right away, from this process: the background job can take seconds to start. The job is queued as well, for when
+     * there is no connection or the app closes half way. Both may run; the engine takes turns and never sends twice (Q3).
+     */
+    fun syncNow() {
+        scheduler.syncNow()
+        appScope.launch { syncQuietly { sync() } }
+    }
+
     /** Null when signed in, otherwise a message for the person. */
     suspend fun signIn(email: String, password: String): String? = open(email, publicApi.login(email.trim(), password))
 
@@ -80,8 +92,8 @@ class AppContainer(context: Context) {
             sessions.signedIn(result.value, email.trim())
             val session = sessions.session.value!!
             appScope.launch { userData(session).engine.refreshSectors(session.role) }
-            scheduler.startHourly()
-            scheduler.syncNow()
+            scheduler.startBackground()
+            syncNow()
             null
         }
     }
