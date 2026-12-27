@@ -11,10 +11,13 @@ import gh.gfs.app.device.PhotoFiles
 import gh.gfs.app.sync.SyncScheduler
 import gh.gfs.app.sync.connection
 import gh.gfs.app.sync.syncQuietly
+import gh.gfs.app.update.AndroidInstaller
+import gh.gfs.app.update.AppUpdates
 import gh.gfs.core.ApiResult
 import gh.gfs.core.GfsApi
 import gh.gfs.core.HttpGfsApi
 import gh.gfs.core.LoginResponse
+import gh.gfs.core.ReleaseApi
 import gh.gfs.core.ReportService
 import gh.gfs.core.Role
 import gh.gfs.core.SyncEngine
@@ -44,6 +47,8 @@ class AppContainer(context: Context) {
 
     /** For work that must finish even if the screen closes, such as saving the last words of a draft. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val updates = AppUpdates(appContext, ReleaseApi({ sessions.serverUrl }), AndroidInstaller(appContext), appScope)
 
     /** Everything that belongs to one account. */
     class UserData(val userId: String, val role: Role, val store: RoomLocalStore, val reports: ReportService, val engine: SyncEngine)

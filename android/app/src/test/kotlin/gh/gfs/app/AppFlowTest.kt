@@ -74,6 +74,7 @@ class AppFlowTest {
                 return MockResponse().setHeader("Content-Type", "application/json").setBody(when {
                     path == "/auth/login" -> """{"accessToken":"t1","expiresIn":3600,"role":"RANGER","userId":"usr_kofi","name":"Kofi Boateng"}"""
                     path == "/me" -> """{"id":"usr_kofi","email":"kofi@gfs.test","name":"Kofi Boateng","role":"RANGER","postId":"post_atewa"}"""
+                    path == "/app/latest" -> """{"versionCode":999,"versionName":"9.9.0","sizeBytes":8200000,"notes":"Reports open faster."}"""
                     path == "/sectors" -> """{"items":[{"id":"sec_n","name":"Atewa North","postId":"post_atewa","postName":"Atewa"},{"id":"sec_b","name":"Bia East","postId":"post_bia","postName":"Bia"}]}"""
                     path == "/incidents" -> """{"incidentId":"inc_1","status":"REPORTED","version":1,"locationFlag":"MISSING"}"""
                     path == "/assignments/asg_7" -> """{"assignmentId":"asg_7","status":"IN_PROGRESS","version":3}"""
@@ -155,10 +156,15 @@ class AppFlowTest {
         // Nobody taps Sync: the connection returns and the change comes in by itself.
         closed = true
         val networks = app.getSystemService(ConnectivityManager::class.java)
-        val callback = shadowOf(networks).networkCallbacks.single()
-        compose.runOnUiThread { callback.onAvailable(ShadowNetwork.newInstance(1)) }
+        val callbacks = shadowOf(networks).networkCallbacks.toList()
+        compose.runOnUiThread { callbacks.forEach { it.onAvailable(ShadowNetwork.newInstance(1)) } }
         compose.onNodeWithContentDescription("Back").performClick()
         waitFor("Finished") // Cases tab
+        waitFor("Update available") // the connection also brought news of a newer version
+        waitFor("GFS 9.9.0, 8.2 MB")
+        shot("11-update")
+        compose.onNodeWithText("Later").performClick()
+        compose.waitUntilDoesNotExist(hasText("Update available"), 5_000)
         compose.onNodeWithText("Finished").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("My reports").performClick()
         waitFor("Reported, now closed")

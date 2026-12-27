@@ -12,6 +12,7 @@ src/
   config.js         port, database file, secrets (environment variables)
   shared/           building blocks with no business rules: database adapter, errors, auth
                     (token check, role guards), idempotency keys, cursors, ids
+  appReleases.js    newest Android app version, for the update prompt (ADR-0010)
   modules/          each module owns its tables in the shared database
     identity/       sign in, registration, account requests, posts, sectors       users, posts, sectors
     news/           public homepage news, written by admins                       news
@@ -52,6 +53,7 @@ which `app.js` passes in. `test/api/architecture.test.js` fails if either rule i
 | `DATA_DIR` | `data/` | Holds `gfs.db` and `uploads/`. Delete the folder for a fresh database |
 | `DB_FILE` | `data/gfs.db` | The one shared database |
 | `UPLOAD_DIR` | `data/uploads` | Private photo storage (incidents module) |
+| `APP_RELEASES_DIR` | `app-releases/` | Android app versions offered to phones; see [its README](app-releases/README.md) |
 | `JWT_SECRET` | dev value | **Required** when `NODE_ENV=production` |
 | `TOKEN_TTL_SECONDS` | 3600 | |
 | `SIGN_IN_LIMIT` | 10 | Sign-in attempts per 15 minutes, per address and email (429 after that) |

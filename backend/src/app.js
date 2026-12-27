@@ -3,6 +3,7 @@ const compression = require('compression');
 const { identify } = require('./shared/auth');
 const { errorHandler, notFound } = require('./shared/errors');
 const { idempotency, idempotencyRepository } = require('./shared/idempotency');
+const { appReleases, appReleaseRoutes } = require('./appReleases');
 const { jwtTokenIssuer } = require('./modules/identity/security');
 
 /**
@@ -47,6 +48,7 @@ function createApp(db, config) {
   });
 
   const api = express.Router();
+  api.use(appReleaseRoutes(appReleases(config.appReleasesDir))); // no sign-in needed
   api.use(express.json({ limit: '32kb' }));
   api.use(identify({ tokens, users: modules.identity.api }));
   for (const m of MODULES) api.use(modules[m.name].routes);

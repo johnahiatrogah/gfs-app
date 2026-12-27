@@ -219,6 +219,17 @@ paths:
         '400': { description: Validation failed, or role not allowed }
         '409': { description: EMAIL_TAKEN }
         '429': { $ref: '#/components/responses/Error429' }
+  /app/latest:
+    get:
+      security: []
+      summary: Newest published Android app version, for the update prompt in the app (ADR-0010)
+      responses: { '200': { description: '{ versionCode, versionName, sizeBytes, notes }' }, '404': { $ref: '#/components/responses/Error404' } }
+  /app/versions/{versionCode}:
+    get:
+      security: []
+      summary: Download that version (APK file)
+      parameters: [{ name: versionCode, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { description: The APK file, content: { application/vnd.android.package-archive: { schema: { type: string, format: binary } } } }, '404': { $ref: '#/components/responses/Error404' } }
   /news:
     get:
       security: []

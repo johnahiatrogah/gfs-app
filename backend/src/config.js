@@ -21,6 +21,8 @@ function loadConfig(overrides = {}) {
     port: Number(env.PORT) || 3000,
     dbFile: env.DB_FILE || path.join(dataDir, 'gfs.db'),
     uploadDir: env.UPLOAD_DIR || path.join(dataDir, 'uploads'),
+    // Android app versions offered to phones (ADR-0010). Not inside dataDir: deleting that means "fresh database".
+    appReleasesDir: env.APP_RELEASES_DIR || path.join(__dirname, '..', 'app-releases'),
     jwtSecret: env.JWT_SECRET || DEV_JWT_SECRET,
     tokenTtlSeconds: Number(env.TOKEN_TTL_SECONDS) || 3600,
     maxPhotoBytes: 5 * 1024 * 1024,

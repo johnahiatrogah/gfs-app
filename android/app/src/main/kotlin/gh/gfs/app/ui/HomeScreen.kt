@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gh.gfs.app.AppContainer
+import gh.gfs.app.BuildConfig
 import gh.gfs.app.data.Session
 import gh.gfs.core.CachedIncident
 import gh.gfs.core.LocalReport
@@ -68,6 +69,7 @@ fun HomeScreen(
     val reports by remember(data) { data.store.observeReports() }.collectAsStateWithLifecycle(emptyList())
     val outbox by remember(data) { data.store.observeOutbox() }.collectAsStateWithLifecycle(emptyList())
     val syncing by container.scheduler.running.collectAsStateWithLifecycle(false)
+    val update by container.updates.available.collectAsStateWithLifecycle()
     var account by remember { mutableStateOf(false) }
     val waiting = outbox.count { it.state == OutboxState.PENDING }
     val isRanger = data.role == Role.RANGER
@@ -102,8 +104,12 @@ fun HomeScreen(
         title = { Text(session.name) },
         text = {
             val drafts = reports.count { it.state == LocalState.DRAFT }
-            Text("${session.email}\n\nWhen you sign out, saved cases are removed from this phone. " + if (waiting + drafts > 0)
-                "$drafts drafts and $waiting unsent items stay on this phone and are there when you sign in again." else "")
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("${session.email}\nGFS version ${BuildConfig.VERSION_NAME}")
+                update?.let { SoftButton("Update to ${it.release.versionName}") { account = false; container.updates.start() } }
+                Text("When you sign out, saved cases are removed from this phone. " + if (waiting + drafts > 0)
+                    "Your drafts and unsent reports stay on this phone and are there when you sign in again." else "")
+            }
         },
         confirmButton = { TextButton({ account = false; container.appScope.launch { container.signOut() } }) { Text("Sign out") } },
         dismissButton = { TextButton({ account = false }) { Text("Close") } },

@@ -63,6 +63,12 @@ address box, and it installs over a debug build made on the same computer.
 
 The file is `app/build/outputs/apk/trial/app-trial.apk`.
 
+### Send an update to phones
+
+When the app comes on screen, it asks the backend for a newer version and shows **Update available**. To publish one, raise
+`versionCode`, build `trial` and copy the file into [`backend/app-releases/`](../backend/app-releases/README.md)
+([ADR-0010](../docs/adr/0010-update-prompt-in-the-android-app.md)). To see the prompt again after **Later**, tap your initials.
+
 ### What automatic sync costs
 
 An empty check is 624 bytes (measured against the backend, without network overhead): about 0.25 MB for an hour with
@@ -94,6 +100,7 @@ No phone or emulator is needed. To include the end-to-end tests, start the backe
 | `app` `RoomLocalStoreTest` | Q2: 20 cases, 10 drafts and the queue survive closing and opening the database |
 | `app` `PhotoFilesTest` | Photos are shrunk; the person's own file is not touched |
 | `app` `LiveSyncTest` | Automatic sync starts with the connection, repeats, never runs twice at once and survives a failure |
+| `app` `AppUpdatesTest` | Finding, postponing and downloading a newer version; a broken or wrong file is never installed |
 | `app` `AppFlowTest` | The whole app on a simulated Android 10 phone: sign in, report offline, reconnect, investigate |
 
 Q4 (a saved case opens in under 2 s on a 2 GB phone) must still be timed on a real phone or emulator.
@@ -112,5 +119,6 @@ app/                  Android
   data/                 Room database (implements LocalStore), signed-in session
   device/               photos and GPS
   sync/                 background job: when to sync
+  update/               finds, downloads and hands over a newer version of the app
   ui/                   one file per screen (Compose)
 ```

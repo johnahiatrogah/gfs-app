@@ -15,6 +15,7 @@ they are accepted. If we change our mind, we write a new ADR that **supersedes**
 | [0007](0007-offline-first-dashboard.md) | Offline-first dashboard: saved reads, no queued decisions | Accepted |
 | [0008](0008-module-boundaries-and-shared-database.md) | Module boundaries: a public api per module, one shared database, checked by tests | Accepted |
 | [0009](0009-offline-first-android-app.md) | Offline-first Android app: one local database and an outbox | Accepted |
+| [0010](0010-update-prompt-in-the-android-app.md) | The Android app offers its own updates, from our backend | Accepted |
 
 To add one, copy [template.md](template.md), give it the next number, and add it to this table in the
 same pull request as the code it explains.

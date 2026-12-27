@@ -8,3 +8,7 @@ backend/data/
 coverage/
 backend/evidence/
 web/dist/
+
+# Android app versions offered to phones; see backend/app-releases/README.md
+backend/app-releases/*
+!backend/app-releases/README.md
