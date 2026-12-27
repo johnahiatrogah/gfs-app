@@ -2,13 +2,7 @@ package gh.gfs.app.ui
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,13 +13,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gh.gfs.app.AppContainer
 import gh.gfs.core.AssignmentUpdate
+import gh.gfs.core.CachedAssignment
 import gh.gfs.core.CachedIncident
 import gh.gfs.core.LocationFlag
 import gh.gfs.core.OutboxItem
@@ -42,36 +34,15 @@ fun CaseScreen(container: AppContainer, data: AppContainer.UserData, id: String,
     val case by remember(id) { data.store.observeIncident(id) }.collectAsStateWithLifecycle(null)
     val outbox by remember(data) { data.store.observeOutbox() }.collectAsStateWithLifecycle(emptyList())
     val assignments by remember(data) { data.store.observeAssignments() }.collectAsStateWithLifecycle(emptyList())
-    FormScreen("Case", onBack) {
-        val c = case ?: return@FormScreen
-        Text(ThreatType.valueOf(c.threatType).label, fontWeight = FontWeight.Bold)
-        Text(c.description)
-        Field("Status", statusLabel(c.status) + (c.outcome?.let { " (${it.lowercase().replace('_', ' ')})" } ?: ""))
-        Field("Seen", localTime(c.observedAt))
-        c.landmark?.let { Field("Landmark", it) }
-        Position("Reported position", c.latitude, c.longitude, locationFlagLabel(LocationFlag.valueOf(c.locationFlag)))
-        if (c.confirmedLatitude != null) Position("Confirmed site", c.confirmedLatitude, c.confirmedLongitude, null)
-        if (c.photoIds.isNotEmpty()) Field("Photos", "${c.photoIds.size} on the server")
-
-        val mine = assignments.find { it.id == c.assignmentId } ?: return@FormScreen
-        mine.findings?.let { Field("Findings", it) }
-        val updates = outbox.filter { it.assignmentId == mine.id }
-        RangerActions(container, data, c, updates)
-    }
+    val c = case ?: return FormScreen("Case", onBack) {}
+    val mine = assignments.find { it.id == c.assignmentId }
+    CaseDetails(container, data, c, mine, outbox.filter { mine != null && it.assignmentId == mine.id }, onBack)
 }
 
 @Composable
-private fun Position(label: String, lat: Double?, lng: Double?, note: String?) {
-    val context = LocalContext.current
-    Field(label, listOfNotNull(if (lat != null && lng != null) "%.5f, %.5f".format(lat, lng) else null, note).joinToString("\n"))
-    if (lat != null && lng != null) OutlinedButton({
-        // Any map app on the phone, so a ranger can use one with offline maps.
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lng?q=$lat,$lng"))) }
-    }) { Text("Open in a map app") }
-}
-
-@Composable
-private fun RangerActions(container: AppContainer, data: AppContainer.UserData, c: CachedIncident, updates: List<OutboxItem>) {
+private fun CaseDetails(
+    container: AppContainer, data: AppContainer.UserData, c: CachedIncident, mine: CachedAssignment?, updates: List<OutboxItem>, onBack: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val waiting = updates.filter { it.state == OutboxState.PENDING }
     val refused = updates.filter { it.state != OutboxState.PENDING }
@@ -88,39 +59,60 @@ private fun RangerActions(container: AppContainer, data: AppContainer.UserData, 
             if (lat != null && lng != null) site = listOf(lat, lng)
         }
     }
-    fun send(newStatus: String) = scope.launch {
-        problems = data.reports.queueAssignmentUpdate(c, newStatus, findings.takeIf { newStatus == "FINDINGS_SUBMITTED" }, site?.get(0), site?.get(1))
-        if (problems.isEmpty()) container.scheduler.syncNow()
+    fun send(newStatus: String) {
+        scope.launch {
+            problems = data.reports.queueAssignmentUpdate(c, newStatus, findings.takeIf { newStatus == "FINDINGS_SUBMITTED" }, site?.get(0), site?.get(1))
+            if (problems.isEmpty()) container.scheduler.syncNow()
+        }
+    }
+    val next: Pair<String, String>? = if (mine == null) null else when (status) {
+        "ASSIGNED" -> "Start investigating" to "IN_PROGRESS"
+        "IN_PROGRESS" -> "Submit findings" to "FINDINGS_SUBMITTED"
+        else -> null
     }
 
-    if (waiting.isNotEmpty()) Notice("Waiting to send: ${waiting.joinToString { statusLabel(it.update().status) }}")
-    refused.lastOrNull()?.let { Notice(it.lastError ?: "The server did not accept your last update.") }
-    when (status) {
-        "ASSIGNED" -> {
-            Text("This case is assigned to you.")
-            Button({ send("IN_PROGRESS") }, Modifier.fillMaxWidth()) { Text("Start investigating") }
-        }
-        "IN_PROGRESS" -> {
-            SectionTitle("Submit findings")
-            OutlinedTextField(findings, { findings = it }, Modifier.fillMaxWidth(), label = { Text("What did you find?") }, minLines = 4)
+    FormScreen(ThreatType.valueOf(c.threatType).label, onBack, "Seen ${localTime(c.observedAt)}", ThreatType.valueOf(c.threatType),
+        bottom = next?.let { (label, newStatus) -> { Problems(problems); MainButton(label) { send(newStatus) } } }) {
+        Text(c.description, style = MaterialTheme.typography.bodyLarge)
+        if (waiting.isNotEmpty()) Notice("Waiting to send: ${waiting.joinToString { statusLabel(it.update().status) }}")
+        refused.lastOrNull()?.let { Notice(it.lastError ?: "The server did not accept your last update.") }
+
+        if (mine != null && status == "IN_PROGRESS") {
+            SectionTitle("Your findings")
+            Input(findings, { findings = it }, "What did you find?", minLines = 3)
             LocationButton(container, "I am at the site: use my location") { site = listOf(it.latitude, it.longitude) }
-            site?.let { Text("Site: %.5f, %.5f".format(it[0], it[1])) }
-            Button({ send("FINDINGS_SUBMITTED") }, Modifier.fillMaxWidth()) { Text("Submit findings") }
+            site?.let { PlaceCard("%.5f, %.5f".format(it[0], it[1]), "The site, sent with your findings") }
+        }
+        Position(c.latitude, c.longitude, locationFlagLabel(LocationFlag.valueOf(c.locationFlag)))
+        if (c.confirmedLatitude != null) Position(c.confirmedLatitude, c.confirmedLongitude, "Confirmed site")
+        Timeline(progress(c, status), c.outcome?.lowercase()?.replace('_', ' ')?.replaceFirstChar { it.uppercase() })
+        if (c.landmark != null || mine?.findings != null || c.photoIds.isNotEmpty()) WhiteCard {
+            c.landmark?.let { Field("Landmark", it) }
+            mine?.findings?.let { Field("Findings", it) }
+            if (c.photoIds.isNotEmpty()) Field("Photos", "${c.photoIds.size} on the server")
         }
     }
-    Problems(problems)
+}
+
+@Composable
+private fun Position(lat: Double?, lng: Double?, note: String) {
+    val context = LocalContext.current
+    PlaceCard(if (lat != null && lng != null) "%.5f, %.5f".format(lat, lng) else null, note) {
+        if (lat != null && lng != null) SoftButton("Map") {
+            // Any map app on the phone, so a ranger can use one with offline maps.
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lng?q=$lat,$lng"))) }
+        }
+    }
 }
 
 /** Findings that could not be delivered because the case moved to someone else. */
 @Composable
 fun OrphanedUpdate(data: AppContainer.UserData, item: OutboxItem) {
     val scope = rememberCoroutineScope()
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text("An update was not accepted", fontWeight = FontWeight.SemiBold)
-            Text(item.lastError ?: "The case is no longer assigned to you.")
-            item.update().findings?.let { Text("Your findings: $it") }
-            TextButton({ scope.launch { data.store.removeOutbox(item.id) } }) { Text("Remove") }
-        }
+    WhiteCard {
+        SectionTitle("An update was not accepted")
+        Text(item.lastError ?: "The case is no longer assigned to you.")
+        item.update().findings?.let { Field("Your findings", it) }
+        TextButton({ scope.launch { data.store.removeOutbox(item.id) } }) { Text("Remove") }
     }
 }

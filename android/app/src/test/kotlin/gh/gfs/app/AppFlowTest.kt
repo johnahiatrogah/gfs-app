@@ -2,9 +2,14 @@ package gh.gfs.app
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -84,6 +89,8 @@ class AppFlowTest {
     private fun sync() = runBlocking { app.container.sync() }
     private fun waitFor(text: String) = compose.waitUntilAtLeastOneExists(hasText(text, substring = true), 5_000)
     private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+    /** For a button that never scrolls away. */
+    private fun press(text: String) = compose.onNodeWithText(text).performClick()
     private fun shot(name: String) {
         val dir = System.getenv("GFS_SCREENSHOTS")?.ifBlank { null } ?: return
         compose.waitForIdle()
@@ -105,18 +112,18 @@ class AppFlowTest {
         sync()
 
         offline = true
-        compose.onNodeWithText("Report a threat").performClick()
+        compose.onNodeWithText("Fire").performClick()
         waitFor("What did you see?")
-        tap("Send report")
-        waitFor("Choose a threat type.")
-        tap("Forest fire alert")
+        compose.onNodeWithText("Fire").assertIsSelected() // chosen on the home screen
+        press("Send report")
+        waitFor("Describe what you saw")
         compose.onNodeWithText("Describe it").performScrollTo().performTextInput("Thick smoke on the ridge above the cocoa farms")
         shot("2-report")
         compose.onNodeWithText("Bia East").assertDoesNotExist() // another post's sector
         tap("Atewa North")
         compose.onNodeWithText("Landmark, such as a river or village").performScrollTo().performTextInput("Near the old bridge")
         shot("3-report-location")
-        tap("Send report")
+        press("Send report")
         waitFor("Waiting to send")
         shot("4-waiting-offline")
         assertTrue(sync()!!.shouldRetry)
@@ -135,29 +142,33 @@ class AppFlowTest {
         compose.onNodeWithText("Suspected mining").performClick()
         waitFor("Start investigating")
         shot("7-case")
-        tap("Start investigating")
+        press("Start investigating")
         waitFor("Submit findings")
         sync()
-        waitFor("Investigating")
-        compose.onNodeWithText("Investigating").assertIsDisplayed()
+        compose.waitUntilDoesNotExist(hasText("Waiting to send", substring = true), 5_000)
+        compose.onNodeWithText("Investigating").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Now"))
         shot("8-findings")
 
         closed = true
         sync()
-        compose.onNodeWithText("Back").performClick()
-        waitFor("Closed, seen") // Cases tab
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitFor("Needs your action") // Cases tab
+        compose.onNodeWithText("Finished").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("My reports").performClick()
         waitFor("Reported, now closed")
         shot("9-closed")
+        compose.onNodeWithText("Reported, now closed").performScrollTo().performClick()
+        waitFor("Progress")
+        shot("10-my-report")
     }
 
     @Test fun `a draft is saved when the person leaves the screen`() {
         app.container.sessions.signedIn(gh.gfs.core.LoginResponse("t", 1, "PUBLIC", "usr_yaa", "Yaa"), "yaa@gfs.test")
         waitFor("No reports yet")
-        compose.onNodeWithText("Report a threat").performClick()
+        compose.onNodeWithText("Fire").performClick()
         waitFor("What did you see?")
         compose.onNodeWithText("Describe it").performScrollTo().performTextInput("Chainsaws at night")
-        compose.onNodeWithText("Back").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         waitFor("Chainsaws at night")
         val saved = runBlocking { app.container.userData(app.container.sessions.session.value!!).store.reports().single() }
         assertEquals(LocalState.DRAFT, saved.state)

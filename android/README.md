@@ -4,7 +4,7 @@ One app for **members of the public** (send tips, follow them) and **rangers** (
 cases, submit findings). It works without a signal: everything is saved on the phone first and sent when
 there is a connection. Why it is built this way: [ADR-0009](../docs/adr/0009-offline-first-android-app.md).
 
-![Writing a report, a report waiting for a connection, and an assigned case](../docs/images/android-app.png)
+![Sign in, my reports, writing a report, cases and one case](../docs/images/android-app.png)
 
 ## What works now
 
@@ -13,6 +13,8 @@ there is a connection. Why it is built this way: [ADR-0009](../docs/adr/0009-off
 - **Photos:** take one with the camera or upload ones already on the phone. They are shrunk before sending.
 - Reports go out by themselves when the connection returns, each exactly once, and show their status.
 - Rangers read assigned cases offline, start an investigation and submit findings.
+- The look (colours, shapes, icons, the forest drawing) lives in `ui/Theme.kt`, `ui/Icons.kt` and `ui/Components.kt`; the
+  screens only use those parts. The font is Plus Jakarta Sans, free under the Open Font License.
 
 Not built yet: photos of a case on the ranger's phone, a map of cases, status notifications, ranger account requests
 (use the website), changing the observed time.

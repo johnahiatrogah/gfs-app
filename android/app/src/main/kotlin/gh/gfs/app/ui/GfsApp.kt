@@ -3,8 +3,12 @@ package gh.gfs.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gh.gfs.app.AppContainer
+import gh.gfs.core.ThreatType
 
 /**
  * Which screen is open, as text so Android can restore it when it kills the app to free memory
@@ -31,7 +36,10 @@ private const val CASE = "case/"
 @Composable
 fun GfsApp(container: AppContainer) {
     val session by container.sessions.session.collectAsStateWithLifecycle()
-    Box(Modifier.fillMaxSize().background(Green).safeDrawingPadding().background(MaterialTheme.colorScheme.background)) {
+    // Green behind the clock, so the curved headers reach the top of the phone.
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing).background(Forest))
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         val s = session
         var signingInAgain by rememberSaveable { mutableStateOf(false) }
         if (s?.token != null) signingInAgain = false
@@ -47,13 +55,15 @@ fun GfsApp(container: AppContainer) {
             BackHandler(enabled = screen != HOME) { screen = HOME }
             when {
                 screen.startsWith(EDIT) -> key(screen) {
-                    ReportEditScreen(container, data, screen.removePrefix(EDIT), onDone = { screen = HOME })
+                    // "edit/<id>", or "edit/<id>/FIRE" for a new report started from a threat button.
+                    val (id, threat) = (screen.removePrefix(EDIT) + "/").split('/')
+                    ReportEditScreen(container, data, id, ThreatType.entries.find { it.name == threat }, onDone = { screen = HOME })
                 }
                 screen.startsWith(REPORT) -> ReportScreen(container, data, screen.removePrefix(REPORT),
                     onBack = { screen = HOME }, onEdit = { screen = EDIT + it })
                 screen.startsWith(CASE) -> CaseScreen(container, data, screen.removePrefix(CASE), onBack = { screen = HOME })
                 else -> HomeScreen(container, data, s, homeTab, { homeTab = it },
-                    onNew = { screen = EDIT + data.reports.newDraft().localId },
+                    onNew = { threat -> screen = EDIT + data.reports.newDraft().localId + "/" + threat.name },
                     onOpenDraft = { screen = EDIT + it },
                     onOpenReport = { screen = REPORT + it },
                     onOpenCase = { screen = CASE + it },

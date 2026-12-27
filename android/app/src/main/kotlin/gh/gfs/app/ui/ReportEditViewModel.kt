@@ -12,6 +12,7 @@ import gh.gfs.core.LocalState
 import gh.gfs.core.LocalStore
 import gh.gfs.core.MAX_PHOTOS
 import gh.gfs.core.ReportService
+import gh.gfs.core.ThreatType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -25,6 +26,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class ReportEditViewModel(
     private val localId: String,
+    private val startWith: ThreatType?, // the threat button that opened a new report
     private val store: LocalStore,
     private val reports: ReportService,
     private val photos: PhotoFiles,
@@ -45,7 +47,7 @@ class ReportEditViewModel(
     private val saving = Mutex()
 
     private val loading = viewModelScope.launch {
-        draft = store.report(localId)?.takeIf { it.state == LocalState.DRAFT } ?: reports.newDraft().copy(localId = localId)
+        draft = store.report(localId)?.takeIf { it.state == LocalState.DRAFT } ?: reports.newDraft().copy(localId = localId, threatType = startWith)
     }
 
     fun edit(change: LocalReport.() -> LocalReport) {

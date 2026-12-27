@@ -63,7 +63,7 @@ class PhotoFilesTest {
     @Test fun `camera and uploaded photos land in the saved draft, three at most`() = runBlocking {
         val db = GfsDatabase.open(context, "photos")
         val store = RoomLocalStore(db)
-        val vm = ReportEditViewModel("d1", store, ReportService(store, { Role.PUBLIC }), photos, CoroutineScope(Dispatchers.IO))
+        val vm = ReportEditViewModel("d1", null, store, ReportService(store, { Role.PUBLIC }), photos, CoroutineScope(Dispatchers.IO))
         fun waitUntil(done: () -> Boolean) {
             val end = System.currentTimeMillis() + 10_000
             while (!done()) { check(System.currentTimeMillis() < end) { "Timed out" }; shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(10) }
