@@ -10,14 +10,14 @@ mobile data. All data in this repository is synthetic.
 | Client | Users | Status |
 |---|---|---|
 | **Web app** (`web/`) | Supervisors, rangers, local users and admins: one sign-in page, each role gets its own page | Building now |
-| Android app (later) | Members of the public and rangers | Planned |
+| **Android app** (`android/`) | Members of the public and rangers: offline reports with photos, sync, cases | First version |
 | Shared REST API (`backend/`) | Both clients | Building now |
 
 ## Architecture in one picture
 
 ```
  ┌──────────────────────┐        ┌──────────────────────┐
- │ Web app              │        │ Android app (later)  │
+ │ Web app              │        │ Android app          │
  │ HTML + CSS + JS      │        │ Kotlin, offline-first│
  └──────────┬───────────┘        └──────────┬───────────┘
             │  HTTPS, JSON, /api/v1          │
@@ -48,13 +48,15 @@ Start here, in this order:
    pattern is applied, with file links. Read this before changing code.
 4. [Architecture decisions (ADRs)](docs/adr/): why we chose what we chose.
 5. [API contract](docs/api/openapi.yaml) (OpenAPI 3) and the [API guide](docs/api/README.md).
-6. [Contributing](CONTRIBUTING.md): branches, commits, pull requests, definition of done.
+6. [Android app](android/README.md): run it on an emulator or phone, tests, code map.
+7. [Contributing](CONTRIBUTING.md): branches, commits, pull requests, definition of done.
 
 ## Repository layout
 
 ```
 backend/     Shared REST API: modular monolith (Node.js + Express + SQLite), one folder per module
 web/         Supervisor dashboard (plain HTML/CSS/JS, ES modules, no build step)
+android/     Offline-first Android app (Kotlin): core = rules and sync, app = screens and storage
 docs/        Architecture, ADRs, API contract, guides
 .github/     CI workflow and pull request template
 .vscode/     Recommended extensions and launch settings

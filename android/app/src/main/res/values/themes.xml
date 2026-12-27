@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Gfs" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#174534</item>
+        <item name="android:statusBarColor">#174534</item>
+    </style>
+</resources>

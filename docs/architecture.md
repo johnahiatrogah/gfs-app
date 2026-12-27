@@ -14,9 +14,9 @@ These come from our Milestone 1 proposal. Every design decision below should tra
 | Id | Quality attribute | Measurable target (M1) | Main design response |
 |---|---|---|---|
 | Q1 | Performance on slow networks | 20 report summaries load in < 10 s on 3G, in 19 of 20 tries | Small JSON pages (cursor pagination), gzip, no frontend framework |
-| Q2 | Offline continuity | 20 reports + 10 drafts survive airplane mode and restart | Android local database (later); the web dashboard keeps the app and last-seen cases offline (ADR-0007) |
-| Q3 | Safe sync | 100 queued updates sync in < 60 s with zero duplicates or loss | `Idempotency-Key` on every write, change feed with cursor, written in the same transaction as the change it describes |
-| Q4 | Device responsiveness | Cached case detail opens in < 2 s on a 2 GB Android 10 phone | Android cache (later); web: saved case page offline in ~33 ms |
+| Q2 | Offline continuity | 20 reports + 10 drafts survive airplane mode and restart | Android app: Room database, drafts saved while typing (ADR-0009); the web dashboard keeps the app and last-seen cases offline (ADR-0007) |
+| Q3 | Safe sync | 100 queued updates sync in < 60 s with zero duplicates or loss | `Idempotency-Key` on every write, Android outbox that stores the key with the write (ADR-0009), change feed with cursor, written in the same transaction as the change it describes |
+| Q4 | Device responsiveness | Cached case detail opens in < 2 s on a 2 GB Android 10 phone | Android: cases read from the phone's database, not yet timed on a device; web: saved case page offline in ~33 ms |
 | Q5 | Access control and privacy | All 20 defined unauthorised attempts are blocked | One token check for every request (`shared/auth.js`), role checks on each route, case-level access policy owned by the incidents module, reporter identity hidden from rangers |
 | Data | Data budget | 20 summaries ≤ 100 KB, excluding images | Summaries carry 120-character excerpts; photos load only on request |
 
@@ -40,7 +40,7 @@ flowchart TB
   ranger([Ranger / Public]) --> android
   subgraph GFS system
     web["Web app<br/>HTML, CSS, JavaScript modules<br/>(web/)"]
-    android["Android app<br/>Kotlin<br/>(later)"]
+    android["Android app<br/>Kotlin, Room, WorkManager<br/>(android/)"]
     backend["GFS backend :3000<br/>Node.js + Express, ONE process<br/>modular monolith (backend/src)"]
     db[("gfs.db<br/>one shared SQLite database")]
     files[("photo files")]
@@ -53,6 +53,9 @@ flowchart TB
 
 Both clients use **one REST contract** (`/api/v1`, [openapi.yaml](api/openapi.yaml)) served by **one
 shared backend**. The same process also serves the web app's files, so the browser needs no CORS.
+
+Inside the Android app, screens read and write only the phone's database. A background job sends the queued
+writes and fetches changes ([ADR-0009](adr/0009-offline-first-android-app.md), [code map](../android/README.md)).
 
 ## 4. Modules inside the backend (C4 level 3)
 

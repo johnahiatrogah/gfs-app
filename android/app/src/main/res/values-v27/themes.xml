@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Gfs" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#174534</item>
+        <item name="android:statusBarColor">#174534</item>
+        <!-- A pale bar with dark buttons, so the floating bar above it stands free. Android 8.0 keeps its black bar. -->
+        <item name="android:navigationBarColor">#EFF4EC</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

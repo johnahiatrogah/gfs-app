@@ -155,6 +155,19 @@ strings. Public tips are untrusted input, so this protects supervisors from scri
 which buttons to show. The backend workflow still rejects anything invalid, so a stale page cannot break
 the rules.
 
+## Android app
+
+| Principle | Where |
+|---|---|
+| S | [`SyncEngine`](../android/core/src/main/kotlin/gh/gfs/core/SyncEngine.kt) decides *what* to send; [`SyncScheduler`](../android/app/src/main/kotlin/gh/gfs/app/sync/SyncWorker.kt) decides *when*. |
+| O | A new kind of queued write is a new `OutboxKind` with its own request; the retry, conflict and ordering rules stay the same. |
+| L | [`InMemoryLocalStore`](../android/core/src/main/kotlin/gh/gfs/core/InMemoryLocalStore.kt) replaces Room and `FakeServer` replaces the backend in tests. |
+| I | [`LocalStore`](../android/core/src/main/kotlin/gh/gfs/core/LocalStore.kt) is what the sync engine needs; `LocalQueries` is what the screens need. |
+| D | `core` has no Android code. It defines the interfaces; `app` implements them, and [`AppContainer`](../android/app/src/main/kotlin/gh/gfs/app/AppContainer.kt) connects them. |
+
+Pattern: **transactional outbox**. A report and the writes that will deliver it are saved in one transaction,
+so there is never a report that the app forgot to send.
+
 ## Checklist for new code
 
 1. Which module does it belong to? Put rules in its service, SQL in its repository, HTTP in its routes.
