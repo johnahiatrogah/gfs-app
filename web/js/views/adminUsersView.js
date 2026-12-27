@@ -1,17 +1,24 @@
 import { html, mount } from '../ui/html.js';
-import { message } from '../ui/components.js';
+import { message, options } from '../ui/components.js';
 import { formatDateTime } from '../ui/format.js';
 
 const ROLE_LABELS = { SUPERVISOR: 'Supervisor', RANGER: 'Ranger', ADMIN: 'Administrator', PUBLIC: 'Public reporter' };
 
 /**
  * Admin screen: approve or reject account requests, and switch existing accounts on or off.
- * Dependencies: root element, api { users, setUserActive, rejectRequest }.
+ * Rangers sign up without a post, so approving a ranger request means choosing their post here.
+ * Dependencies: root element, api { users, posts, setUserActive, rejectRequest }.
  */
 export function createAdminUsersView({ root, api }) {
+  let posts = [];
+  const needsPost = (u) => u.role === 'RANGER' && !u.postId;
+  const postCell = (u) => (needsPost(u)
+    ? html`<select data-post-for="${u.id}" aria-label="Post for ${u.name}">${options([['', 'Choose a post'], ...posts.map((p) => [p.id, p.name])], '')}</select>`
+    : u.postName ?? '');
+
   const requestRow = (u) => html`
     <tr>
-      <td>${u.name}</td><td>${u.email}</td><td>${ROLE_LABELS[u.role] ?? u.role}</td><td>${u.postName ?? ''}</td>
+      <td>${u.name}</td><td>${u.email}</td><td>${ROLE_LABELS[u.role] ?? u.role}</td><td>${postCell(u)}</td>
       <td>${formatDateTime(u.createdAt)}</td>
       <td><div class="row-actions">
         <button type="button" data-approve="${u.id}" data-name="${u.name}">Approve</button>
@@ -57,8 +64,15 @@ export function createAdminUsersView({ root, api }) {
   }
 
   function bind() {
-    root.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', () =>
-      act(() => api.setUserActive(b.dataset.approve, true), `Approved ${b.dataset.name}. They can sign in now.`)));
+    root.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', () => {
+      const select = root.querySelector(`[data-post-for="${b.dataset.approve}"]`);
+      if (select && !select.value) {
+        select.focus();
+        mount(root.querySelector('#admin-message'), message(`Choose a ranger post for ${b.dataset.name} first.`, 'error'));
+        return;
+      }
+      act(() => api.setUserActive(b.dataset.approve, true, select?.value), `Approved ${b.dataset.name}. They can sign in now.`);
+    }));
     root.querySelectorAll('[data-reject]').forEach((b) => b.addEventListener('click', () => {
       if (!window.confirm(`Reject the request from ${b.dataset.name}? It will be deleted.`)) return;
       act(() => api.rejectRequest(b.dataset.reject), `Rejected the request from ${b.dataset.name}.`);
@@ -71,7 +85,10 @@ export function createAdminUsersView({ root, api }) {
 
   async function load(notice) {
     try {
-      render((await api.users()).items, notice);
+      const [list, postList] = await Promise.all([api.users(), posts.length ? { items: posts } : api.posts()]);
+      posts = postList.items;
+      render(list.items, notice);
+
     } catch (err) {
       mount(root, message(err.message, 'error'));
     }

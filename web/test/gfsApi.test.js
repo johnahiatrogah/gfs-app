@@ -42,3 +42,18 @@ test('account request and admin approval calls', async () => {
     ['POST', '/auth/account-requests'], ['PATCH', '/admin/users/usr_1'], ['DELETE', '/admin/users/usr_2'],
   ]);
 });
+
+test('admin approves a ranger with a post; supervisor ranger-request calls', async () => {
+  const http = recorder();
+  const api = createGfsApi(http);
+  await api.setUserActive('usr_1', true, 'post_bia');
+  await api.rangerRequests();
+  await api.approveRanger('usr_2');
+  await api.rejectRangerRequest('usr_3');
+  assert.deepEqual(http.calls.map((c) => [c.method ?? 'GET', c.path, c.body]), [
+    ['PATCH', '/admin/users/usr_1', { active: true, postId: 'post_bia' }],
+    ['GET', '/ranger-requests', undefined],
+    ['POST', '/ranger-requests/usr_2/approve', undefined],
+    ['DELETE', '/ranger-requests/usr_3', undefined],
+  ]);
+});

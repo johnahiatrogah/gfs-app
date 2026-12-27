@@ -65,6 +65,7 @@ components:
     Error403: { description: Role cannot perform this action }
     Error404: { description: Missing or out-of-scope record }
     Error409: { description: Version conflict, invalid transition or reused idempotency key }
+    Error429: { description: 'RATE_LIMITED: too many attempts from this address. Retry after the number of seconds in the Retry-After header.' }
 paths:
   /auth/login:
     # 403 ACCOUNT_PENDING when the password is right but an admin has not approved the account yet
@@ -80,6 +81,7 @@ paths:
           description: Signed in
           content: { application/json: { schema: { type: object, properties: { accessToken: { type: string }, expiresIn: { type: integer }, role: { type: string }, userId: { type: string }, name: { type: string } } } } }
         '401': { $ref: '#/components/responses/Error401' }
+        '429': { $ref: '#/components/responses/Error429' }
   /incidents:
     post:
       summary: Ranger report or public tip (idempotent)
@@ -201,7 +203,7 @@ paths:
       security: []
       summary: Member of the public creates an account (contact is optional)
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, password, name], properties: { email: { type: string }, password: { type: string, minLength: 8 }, name: { type: string }, contact: { type: string, maxLength: 100 } } } } } }
-      responses: { '201': { description: Registered and signed in } }
+      responses: { '201': { description: Registered and signed in }, '429': { $ref: '#/components/responses/Error429' } }
   /posts:
     get:
       security: []
@@ -210,12 +212,13 @@ paths:
   /auth/account-requests:
     post:
       security: []
-      summary: Request a supervisor or ranger account. It stays locked until an admin approves it (ADR-0005)
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, password, name, role, postId], properties: { email: { type: string }, password: { type: string, minLength: 8 }, name: { type: string, maxLength: 100 }, role: { type: string, enum: [SUPERVISOR, RANGER] }, postId: { type: string } } } } } }
+      summary: Request a supervisor or ranger account. It stays locked until approved (ADR-0005). A supervisor picks their post; a ranger does NOT (a supervisor or an admin chooses it on approval).
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, password, name, role], properties: { email: { type: string }, password: { type: string, minLength: 8 }, name: { type: string, maxLength: 100 }, role: { type: string, enum: [SUPERVISOR, RANGER] }, postId: { type: string, description: 'Required for SUPERVISOR. Not allowed for RANGER (400).' } } } } } }
       responses:
         '201': { description: Request stored (pending true, no token) }
         '400': { description: Validation failed, or role not allowed }
         '409': { description: EMAIL_TAKEN }
+        '429': { $ref: '#/components/responses/Error429' }
   /news:
     get:
       security: []
@@ -250,7 +253,7 @@ paths:
   /rangers:
     get: { summary: Supervisor lists active rangers in their post, responses: { '200': { description: Rangers } } }
   /admin/users:
-    get: { summary: Admin lists accounts, responses: { '200': { description: Users } } }
+    get: { summary: Admin lists accounts, and the ranger posts that have no active supervisor, responses: { '200': { description: '{ items: [{ id, email, name, role, postId, postName, active, pending, createdAt }], postsWithoutSupervisor: [{ id, name }] }' } } }
     post: { summary: Admin creates an account, responses: { '201': { description: Created } } }
   /me:
     get:
@@ -271,11 +274,25 @@ paths:
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       responses: { '200': { description: '{ id, email, name, role, postId, postName, active, pending, createdAt }' }, '404': { $ref: '#/components/responses/Error404' } }
     patch:
-      summary: Admin approves a request, or activates or deactivates an account
+      summary: Admin approves a request, or activates or deactivates an account. Approving a ranger who has no post needs postId.
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [active], properties: { active: { type: boolean } } } } } }
-      responses: { '200': { description: Updated } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [active], properties: { active: { type: boolean }, postId: { type: string, description: 'Only when approving a ranger request that has no post yet (required then).' } } } } } }
+      responses: { '200': { description: Updated }, '409': { description: 'LAST_SUPERVISOR: the only active supervisor at a post cannot be deactivated' } }
     delete:
       summary: Admin rejects a pending account request (deletes it)
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       responses: { '200': { description: Rejected }, '409': { description: NOT_PENDING (deactivate real accounts instead) } }
+  /ranger-requests:
+    get:
+      summary: Supervisor lists ranger sign-up requests that have no post yet, oldest first
+      responses: { '200': { description: 'items: [{ id, name, email, createdAt }]' }, '403': { $ref: '#/components/responses/Error403' } }
+  /ranger-requests/{id}/approve:
+    post:
+      summary: Supervisor approves a ranger request into their own post; the ranger can then sign in. Safe to retry.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: '{ id, active: true, pending: false, postId }' }, '404': { $ref: '#/components/responses/Error404' }, '409': { description: 'NOT_PENDING: already approved or placed at another post' } }
+  /ranger-requests/{id}:
+    delete:
+      summary: Supervisor rejects a ranger request that has no post yet (deletes it)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Rejected }, '404': { $ref: '#/components/responses/Error404' } }

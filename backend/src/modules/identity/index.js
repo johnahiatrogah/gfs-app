@@ -18,7 +18,7 @@ module.exports = {
   name: 'identity',
   schema: path.join(__dirname, 'schema.sql'),
   seed,
-  create({ db, shared }) {
+  create({ db, config, shared }) {
     const users = identityRepository(db);
     const identity = identityService({ users, hasher: bcryptPasswordHasher(), tokens: shared.tokens });
     const api = {
@@ -30,6 +30,7 @@ module.exports = {
       sector: (id) => users.sectors().find((s) => s.id === id) || null,
       rangersAtPost: (postId) => users.activeRangersAtPost(postId),
     };
-    return { api, routes: identityRoutes({ identity }) };
+    return { api, routes: identityRoutes({ identity, rateLimits: config.rateLimits }) };
+
   },
 };

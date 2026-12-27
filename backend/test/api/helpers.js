@@ -22,9 +22,10 @@ after(() => open.forEach((db) => db.close()));
  * signed in. `app` is the Express app: tests call the API exactly as the phone and dashboard do.
  * `system.db` and `system.modules` let a test look inside.
  */
-async function setup() {
+async function setup(overrides = {}) {
   const uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gfs-'));
-  const config = loadConfig({ dbFile: ':memory:', uploadDir, jwtSecret: 'test-secret', maxPhotoBytes: 1024 });
+  const config = loadConfig({ dbFile: ':memory:', uploadDir, jwtSecret: 'test-secret', maxPhotoBytes: 1024, ...overrides });
+
   const db = openDatabase(config.dbFile, SCHEMAS);
   seedAll(db);
   const { app, modules } = createApp(db, config);
@@ -41,7 +42,9 @@ async function setup() {
     get: (url) => request(app).get(url).set('Authorization', tokens[who]),
     post: (url, k = crypto.randomUUID()) => request(app).post(url).set('Authorization', tokens[who]).set('Idempotency-Key', k),
     patch: (url, k = crypto.randomUUID()) => request(app).patch(url).set('Authorization', tokens[who]).set('Idempotency-Key', k),
+    delete: (url) => request(app).delete(url).set('Authorization', tokens[who]),
   });
+
   return { app, system, tokens, as };
 }
 

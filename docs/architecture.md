@@ -194,5 +194,5 @@ Say these honestly in the defence.
 - SQLite and the in-process idempotency reservation assume one backend instance. To run several,
   move to PostgreSQL with a unique constraint on `(user_id, key)`.
 - One HS256 secret signs tokens. In production use RS256 with the private key held only by the identity module's host.
-- No refresh tokens, and no rate limiting on sign-in or on account requests yet (ADR-0005).
+- No refresh tokens. Sign-in and sign-up are rate limited in memory (`shared/rateLimit.js`); several backend instances would need a shared store such as Redis.
 - Photos are stored on local disk. Use S3-compatible object storage when deploying.
