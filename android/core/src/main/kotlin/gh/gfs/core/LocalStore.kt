@@ -42,7 +42,7 @@ interface LocalStore {
     suspend fun incident(id: String): CachedIncident?
     suspend fun assignments(): List<CachedAssignment>
 
-    /** Public users: refresh server status of their own tips. */
+    /** Refresh the server status of my own reports. Only id and status are used. */
     suspend fun applyMyReports(items: List<MyReport>)
 
     /** Forest sectors this user may pick, kept so a report can be written offline. */

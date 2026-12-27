@@ -23,7 +23,12 @@ fun reportState(r: LocalReport): String = when (r.state) {
     LocalState.DRAFT -> "Draft, only on this phone"
     LocalState.PENDING -> "Waiting to send"
     LocalState.FAILED -> "Not accepted, needs a change"
-    LocalState.RECEIVED -> statusLabel(r.serverStatus ?: "RECEIVED")
+    LocalState.RECEIVED -> when (val status = r.serverStatus ?: "RECEIVED") {
+        "REPORTED" -> "Reported"
+        "RECEIVED" -> "Reported, received by the ranger post"
+        // Both steps: it arrived, and what has happened to it since.
+        else -> "Reported, now ${statusLabel(status).replaceFirstChar { it.lowercase() }}"
+    }
 }
 
 fun locationFlagLabel(flag: LocationFlag) = when (flag) {

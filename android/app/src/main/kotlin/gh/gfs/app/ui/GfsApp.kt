@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,6 +41,7 @@ fun GfsApp(container: AppContainer) {
         } else key(s.userId) {
             val data = remember(s.userId, s.role) { container.userData(s) }
             var screen by rememberSaveable { mutableStateOf(HOME) }
+            var homeTab by rememberSaveable { mutableIntStateOf(0) } // kept here, so Back from a case returns to Cases
             // Opening the app is a good moment to send and fetch. Does nothing offline.
             LaunchedEffect(s.token) { if (s.token != null) container.scheduler.syncNow() }
             BackHandler(enabled = screen != HOME) { screen = HOME }
@@ -50,7 +52,7 @@ fun GfsApp(container: AppContainer) {
                 screen.startsWith(REPORT) -> ReportScreen(container, data, screen.removePrefix(REPORT),
                     onBack = { screen = HOME }, onEdit = { screen = EDIT + it })
                 screen.startsWith(CASE) -> CaseScreen(container, data, screen.removePrefix(CASE), onBack = { screen = HOME })
-                else -> HomeScreen(container, data, s,
+                else -> HomeScreen(container, data, s, homeTab, { homeTab = it },
                     onNew = { screen = EDIT + data.reports.newDraft().localId },
                     onOpenDraft = { screen = EDIT + it },
                     onOpenReport = { screen = REPORT + it },

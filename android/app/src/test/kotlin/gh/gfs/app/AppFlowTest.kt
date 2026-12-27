@@ -47,6 +47,7 @@ class AppFlowTest {
     private val app get() = ApplicationProvider.getApplicationContext<GfsApplication>()
     private val web = MockWebServer()
     private var offline = false
+    private var closed = false // a supervisor has closed the ranger's own report
     private val received = mutableListOf<RecordedRequest>()
     private val compose = createAndroidComposeRule<MainActivity>()
 
@@ -68,6 +69,7 @@ class AppFlowTest {
                     path == "/sectors" -> """{"items":[{"id":"sec_n","name":"Atewa North","postId":"post_atewa","postName":"Atewa"},{"id":"sec_b","name":"Bia East","postId":"post_bia","postName":"Bia"}]}"""
                     path == "/incidents" -> """{"incidentId":"inc_1","status":"REPORTED","version":1,"locationFlag":"MISSING"}"""
                     path == "/assignments/asg_7" -> """{"assignmentId":"asg_7","status":"IN_PROGRESS","version":3}"""
+                    path == "/sync" && closed -> """{"changes":[{"recordType":"INCIDENT","recordId":"inc_1","operation":"UPSERT","version":5,"data":{"id":"inc_1","threatType":"FIRE","status":"CLOSED","outcome":"CONFIRMED","version":5,"description":"Thick smoke on the ridge above the cocoa farms","locationFlag":"MISSING","observedAt":"2026-12-21T09:30:00Z","source":"RANGER","reportedByMe":true}}],"nextCursor":"3","hasMore":false}"""
                     path == "/sync" -> if (request.path!!.contains("cursor")) """{"changes":[],"nextCursor":"2","hasMore":false}""" else """{"changes":[
                         {"recordType":"INCIDENT","recordId":"inc_7","operation":"UPSERT","version":2,"data":{"id":"inc_7","threatType":"MINING","status":"ASSIGNED","version":2,"description":"Fresh pits and a water pump beside the Birim river","latitude":6.21,"longitude":-0.57,"locationFlag":"OK","observedAt":"2026-12-20T09:30:00Z","source":"PUBLIC","reportedByMe":false,"assignmentId":"asg_7","photoIds":["p1"]}},
                         {"recordType":"ASSIGNMENT","recordId":"asg_7","operation":"UPSERT","version":2,"data":{"id":"asg_7","incidentId":"inc_7","status":"ASSIGNED","findings":null,"assignedAt":"2026-12-20T10:00:00Z"}}],"nextCursor":"2","hasMore":false}"""
@@ -139,6 +141,14 @@ class AppFlowTest {
         waitFor("Investigating")
         compose.onNodeWithText("Investigating").assertIsDisplayed()
         shot("8-findings")
+
+        closed = true
+        sync()
+        compose.onNodeWithText("Back").performClick()
+        waitFor("Closed, seen") // Cases tab
+        compose.onNodeWithText("My reports").performClick()
+        waitFor("Reported, now closed")
+        shot("9-closed")
     }
 
     @Test fun `a draft is saved when the person leaves the screen`() {

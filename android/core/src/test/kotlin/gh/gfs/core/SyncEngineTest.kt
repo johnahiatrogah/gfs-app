@@ -1,6 +1,8 @@
 package gh.gfs.core
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToJsonElement
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -213,5 +215,26 @@ class SyncEngineTest {
             web.enqueue(MockResponse().setBody("<html>Welcome to Free Wi-Fi</html>"))
             assertTrue(HttpGfsApi({ web.url("/").toString() }, { null }).sectors() is ApiResult.NetworkError)
         }
+    }
+
+    @Test fun `a ranger's own report follows its case to Closed, even when the change was pulled earlier`() = runTest {
+        fun page(status: String, version: Int, cursor: String) = SyncPage(listOf(SyncChange("INCIDENT", "inc_1", "UPSERT", version,
+            Json.encodeToJsonElement(CachedIncident("inc_1", "MINING", status, version, "Pits", 6.2, -0.57, "OK",
+                observedAt = "2026-12-01T10:00:00Z", source = "RANGER", reportedByMe = true)))), cursor, false)
+        val server = FakeServer().apply { syncPages = mutableListOf(page("REPORTED", 1, "1")) }
+        val (store, service, engine) = setup(server)
+        val d = service.validDraft()
+        service.submit(d)
+        engine.run()
+        assertEquals("REPORTED", store.report(d.localId)!!.serverStatus)
+
+        server.syncPages.add(page("CLOSED", 5, "2"))
+        engine.run()
+        assertEquals("CLOSED", store.report(d.localId)!!.serverStatus)
+
+        // A phone that pulled the change before this was fixed: the next sync, with nothing new, still corrects it.
+        store.upsertReport(store.report(d.localId)!!.copy(serverStatus = "REPORTED"))
+        assertEquals(0, engine.run().pulledChanges)
+        assertEquals("CLOSED", store.report(d.localId)!!.serverStatus)
     }
 }

@@ -18,10 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -40,13 +38,12 @@ import kotlinx.coroutines.launch
 /** My reports, and for rangers the cases saved for offline reading. Everything shown comes from the phone (Q4). */
 @Composable
 fun HomeScreen(
-    container: AppContainer, data: AppContainer.UserData, session: Session,
+    container: AppContainer, data: AppContainer.UserData, session: Session, tab: Int, onTab: (Int) -> Unit,
     onNew: () -> Unit, onOpenDraft: (String) -> Unit, onOpenReport: (String) -> Unit, onOpenCase: (String) -> Unit, onSignInAgain: () -> Unit,
 ) {
     val reports by remember(data) { data.store.observeReports() }.collectAsStateWithLifecycle(emptyList())
     val outbox by remember(data) { data.store.observeOutbox() }.collectAsStateWithLifecycle(emptyList())
     val syncing by container.scheduler.running.collectAsStateWithLifecycle(false)
-    var tab by rememberSaveable { mutableIntStateOf(0) }
     var askSignOut by remember { mutableStateOf(false) }
     val waiting = outbox.count { it.state == OutboxState.PENDING }
 
@@ -61,8 +58,8 @@ fun HomeScreen(
             waiting > 0 -> Notice("$waiting waiting to send. They go out by themselves when there is a connection.")
         }
         if (data.role == Role.RANGER) TabRow(tab) {
-            Tab(tab == 0, { tab = 0 }, text = { Text("My reports") })
-            Tab(tab == 1, { tab = 1 }, text = { Text("Cases") })
+            Tab(tab == 0, { onTab(0) }, text = { Text("My reports") })
+            Tab(tab == 1, { onTab(1) }, text = { Text("Cases") })
         }
         if (tab == 1) CaseList(data, onOpenCase, Modifier.weight(1f)) else {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -14,8 +14,8 @@ android {
         applicationId = "gh.gfs.app"
         minSdk = 26 // Android 8; our target phone (M1) is Android 10
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
         buildConfigField("String", "API_URL", "\"${providers.gradleProperty("gfsApiUrl").get()}\"")
     }
     buildTypes {

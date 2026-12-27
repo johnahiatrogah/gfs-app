@@ -149,6 +149,10 @@ class SyncEngine(
             cursor = page.nextCursor
             if (!page.hasMore) break
         }
+        // My own reports are also in the feed. Show their case status under "My reports". Done from everything saved,
+        // not only this page, so a status that was missed before is put right by the next sync.
+        store.applyMyReports(store.incidents().filter { it.reportedByMe }
+            .map { MyReport(it.id, it.threatType, it.status, createdAt = "", summary = "") })
         // Conflicted updates were based on an old version; the fresh case is now cached for the ranger to review.
         return rep
     }
