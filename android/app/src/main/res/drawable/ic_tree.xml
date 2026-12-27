@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The GFS tree from web/img/logo.svg, scaled into the safe zone of an adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="20" android:translateY="22" android:scaleX="1.0625" android:scaleY="1.0625">
+        <path android:fillColor="#4CAF50" android:pathData="M6,48 Q32,38 58,48 L58,50 A31,31 0 0,1 6,50 Z" />
+        <path android:fillColor="#7A4E2D" android:pathData="M29,44 L30,30 L34,30 L35,44 Z" />
+        <path android:fillColor="#2E7D32" android:pathData="M21,20 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z" />
+        <path android:fillColor="#388E3C" android:pathData="M15,26 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z" />
+        <path android:fillColor="#388E3C" android:pathData="M33,26 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z" />
+        <path android:fillColor="#1F5130" android:pathData="M25,28 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 Z" />
+    </group>
+</vector>

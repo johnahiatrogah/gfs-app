@@ -29,7 +29,7 @@ At least one teammate reviews before merging.
 
 A change is done when:
 
-1. Tests cover the new behaviour and `npm test` passes in `backend/` and `web/` (CI checks this).
+1. Tests cover the new behaviour and `npm test` passes in `backend/` and `web/` and, for the app, `./gradlew :core:test :app:testDebugUnitTest` in `android/` (CI checks all three).
 2. The docs that describe it are updated in the same pull request: the API contract
    (`docs/api/openapi.yaml`) for any endpoint change, an ADR for any hard-to-undo decision, and
    `docs/design-principles.md` when you introduce a new pattern.
